@@ -1,6 +1,6 @@
 {
   "id": "0x42575256",
-  "version": 1,
+  "version": 2,
   "name": "BOW REVERB",
   "category": "REV",
   "abi_minor": 4,
@@ -20,7 +20,7 @@
       "name": "MIX",
       "min": 0,
       "max": 100,
-      "default": 33,
+      "default": 43,
       "step": 1,
       "bits": 8
     },
@@ -28,7 +28,7 @@
       "name": "DECAY",
       "min": 0,
       "max": 100,
-      "default": 73,
+      "default": 95,
       "step": 1,
       "bits": 8
     },
@@ -36,9 +36,48 @@
       "name": "DAMP",
       "min": 0,
       "max": 100,
-      "default": 53,
+      "default": 48,
       "step": 1,
       "bits": 8
+    }
+  ],
+  "no_jump_tables": true,
+  "micro_presets": [
+    {
+      "name": "DP LEAD",
+      "values": [
+        1,
+        43,
+        95,
+        48
+      ]
+    },
+    {
+      "name": "DP RHYTHM",
+      "values": [
+        1,
+        25,
+        83,
+        60
+      ]
+    },
+    {
+      "name": "CANDY LEAD",
+      "values": [
+        1,
+        36,
+        92,
+        42
+      ]
+    },
+    {
+      "name": "HARMONIC SYNTH",
+      "values": [
+        1,
+        27,
+        88,
+        49
+      ]
     }
   ]
 }

@@ -33,10 +33,14 @@ GS_INLINE void bow_control(BowState *s,const uint8_t *raw,float sr) {
     }
     const float *p=s->p;
     if(!s->initialized){
-        for(unsigned b=0;b<BOW_BANDS;b++){
-            float f=55.f*(float)(1u<<b);
-            bow_coeff(f,sr,1.35f,&s->g[b],&s->a1[b],&s->a2[b],&s->a3[b]);
-        }
+        // Explicit constants avoid compiler-generated lookup tables/relocations
+        // in the native LLFX text-only ABI.
+        bow_coeff(55.f,sr,1.35f,&s->g[0],&s->a1[0],&s->a2[0],&s->a3[0]);
+        bow_coeff(110.f,sr,1.35f,&s->g[1],&s->a1[1],&s->a2[1],&s->a3[1]);
+        bow_coeff(220.f,sr,1.35f,&s->g[2],&s->a1[2],&s->a2[2],&s->a3[2]);
+        bow_coeff(440.f,sr,1.35f,&s->g[3],&s->a1[3],&s->a2[3],&s->a3[3]);
+        bow_coeff(880.f,sr,1.35f,&s->g[4],&s->a1[4],&s->a2[4],&s->a3[4]);
+        bow_coeff(1760.f,sr,1.35f,&s->g[5],&s->a1[5],&s->a2[5],&s->a3[5]);
         s->dcA=gs_coeff(13.f,sr);s->sideA=gs_coeff(17.f,sr);
         s->fastA=gs_ms(2.f,sr);s->slowA=gs_ms(45.f,sr);
         s->gateOpenA=gs_ms(2.f,sr);s->gateCloseA=gs_ms(80.f,sr);
@@ -49,6 +53,28 @@ GS_INLINE void bow_control(BowState *s,const uint8_t *raw,float sr) {
     float g;
     bow_coeff(cutoff,sr,.67f+1.6f*p[GS_RESONANCE]*p[GS_RESONANCE],&g,&s->c1,&s->c2,&s->c3);
     s->initialized=1;
+}
+GS_INLINE void bow_band(BowState*s,unsigned b,float h,float weight,float ow,float*f,float*oct){
+    const float*p=s->p;
+        float bp,lp;bow_svf(&s->bands[b],h,s->a1[b],s->a2[b],s->a3[b],&bp,&lp);
+        // Narrow-band energy normalization retains notes and reduces interaction
+        // between bass/mid/treble components. Octave enrichment is restricted
+        // to these bands rather than distorting the complete guitar signal.
+        float v=bp*(1.f/1.35f),absV=gs_abs(v);
+        s->bandEnv[b]+=(absV-s->bandEnv[b])*(absV>s->bandEnv[b]?s->fastA:s->fallA);
+        float env=s->bandEnv[b];
+        // Soft, envelope-referenced waveshaping. This replaces the previous
+        // mostly-linear filtered DI with independently generated even/odd
+        // harmonic components. No pitch tracking or full-band hard clipping.
+        const float z=gs_clip(v/(.002f+.78f*env+.20f*absV),-1.6f,1.6f);
+        const float z2=z*z;
+        const float odd=v*(z2-.95f);
+        const float texture=p[GS_DRIVE];
+        *f+=weight*((.52f-.36f*texture)*v+(.12f+.85f*texture)*odd);
+        const float q2=v*z;
+        s->sideDC[b]+=(q2-s->sideDC[b])*s->sideA;
+        *oct+=(q2-s->sideDC[b])*ow;
+
 }
 GS_INLINE float bow_sample(BowState *s,float x,const uint8_t *raw,float sr) {
     if(!s->tick){bow_control(s,raw,sr);s->tick=BOW_CONTROL;}--s->tick;
@@ -68,31 +94,22 @@ GS_INLINE float bow_sample(BowState *s,float x,const uint8_t *raw,float sr) {
     s->sustain+=(target-s->sustain)*s->holdA;
     const float *p=s->p;
     float f=0.f,oct=0.f;
-    for(unsigned b=0;b<BOW_BANDS;b++){
-        float bp,lp;bow_svf(&s->bands[b],h,s->a1[b],s->a2[b],s->a3[b],&bp,&lp);
-        // Narrow-band energy normalization retains notes and reduces interaction
-        // between bass/mid/treble components. Octave enrichment is restricted
-        // to these bands rather than distorting the complete guitar signal.
-        float v=bp*(1.f/1.35f),absV=gs_abs(v);
-        s->bandEnv[b]+=(absV-s->bandEnv[b])*(absV>s->bandEnv[b]?s->fastA:s->fallA);
-        float env=s->bandEnv[b];
-        float shape=.65f+.55f*p[GS_DRIVE]/(.45f+env*5.f);
-        float weight=b==0?1.18f:b==1?1.05f:b==2?1.f:b==3?1.15f:b==4?1.05f:.65f;
-        f+=v*shape*weight;
-        // Band-limited full-wave harmonic enrichment; DC is removed below.
-        // No low-pass leakage from unrelated lower bands.
-        float q2=v*v/(.012f+2.6f*env);
-        s->sideDC[b]+=(q2-s->sideDC[b])*s->sideA;
-        oct+=gs_clip(q2-s->sideDC[b],-.25f,.25f)*(b<4?1.f:.35f);
-    }
+    bow_band(s,0,h,1.18f,1.f,&f,&oct);
+    bow_band(s,1,h,1.05f,1.f,&f,&oct);
+    bow_band(s,2,h,1.f,1.f,&f,&oct);
+    bow_band(s,3,h,1.15f,1.f,&f,&oct);
+    bow_band(s,4,h,1.05f,.35f,&f,&oct);
+    bow_band(s,5,h,.65f,.35f,&f,&oct);
     float transient=gs_clip((s->fast-s->slow)/(.008f+s->fast),0.f,.85f);
     float swell=s->onset*(1.f-.65f*transient);
-    float wet=(.44f*f+.13f*p[GS_OCTAVE]*oct)*s->sustain*swell;
+    float wet=(.47f*f+(.20f+2.7f*p[GS_OCTAVE])*oct)*s->sustain*swell;
     float bp,lp;bow_svf(&s->color,wet,s->c1,s->c2,s->c3,&bp,&lp);
     wet=lp;
     s->wetDC+=(wet-s->wetDC)*s->dcA;wet-=s->wetDC;
     // Keep headroom from the low-level DI through to the DAW. Transparent
     // normal-level output; safety clamp acts only on excursions above full scale.
-    float y=(x*(1.f-p[GS_MIX])+wet*p[GS_MIX]*1.65f)*p[GS_LEVEL]*2.f;
+    float y=(x*(1.f-p[GS_MIX])+wet*p[GS_MIX]*1.50f)*p[GS_LEVEL]*2.f;
+    if(y>.8f)y=.8f+(y-.8f)/(1.f+5.f*(y-.8f));
+    if(y<-.8f)y=-.8f+(y+.8f)/(1.f-5.f*(y+.8f));
     return gs_clip(y,-1.f,1.f);
 }

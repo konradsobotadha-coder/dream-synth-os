@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "glassynth-core.h"
-enum { BP_CH_ON=GS_COUNT, BP_CH_MIX, BP_CH_RATE, BP_CH_DEPTH, BP_RV_ON, BP_RV_MIX, BP_RV_DECAY, BP_RV_DAMP, BP_COUNT };
-static const unsigned char bp_presets[3][BP_COUNT]={
-    {96,72,48,57,45,63,72,76,45, 1,58,25,62, 1,33,73,53},
-    {88,60,28,49,32,31,53,72,30, 1,42,30,44, 1,21,53,58},
-    {96,78,59,64,56,48,64,74,50, 1,48,31,49, 1,28,64,48}
+enum { BP_CH_ON=GS_COUNT, BP_CH_MIX, BP_CH_RATE, BP_CH_DEPTH, BP_RV_ON, BP_RV_MIX, BP_RV_DECAY, BP_RV_DAMP, BP_MODE, BP_COUNT };
+enum { BP_BOWED=0,BP_HARMONIC=1,BP_PROGRAMS=4 };
+static const unsigned char bp_presets[BP_PROGRAMS][BP_COUNT]={
+    {100,84,78,42,44,73,82,72,63, 1,62,27,73, 1,43,95,48, BP_BOWED},
+    {100,48,30,28,24,21,52,84,34, 1,44,38,53, 1,25,83,60, BP_BOWED},
+    {100,95,96,81,73,39,65,58,73, 1,58,56,65, 1,36,92,42, BP_HARMONIC},
+    {100,80,30,50,45,18,47,65,41, 1,49,35,60, 1,27,88,49, BP_HARMONIC}
 };

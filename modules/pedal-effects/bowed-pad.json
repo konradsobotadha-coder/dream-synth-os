@@ -1,6 +1,6 @@
 {
   "id": "0x42575044",
-  "version": 1,
+  "version": 2,
   "name": "BOWED PAD",
   "category": "PIT",
   "abi_minor": 4,
@@ -14,7 +14,7 @@
       "max": 100,
       "step": 1,
       "bits": 8,
-      "default": 96
+      "default": 100
     },
     {
       "name": "TEXTURE",
@@ -22,7 +22,7 @@
       "max": 100,
       "step": 1,
       "bits": 8,
-      "default": 72
+      "default": 84
     },
     {
       "name": "OVERTONE",
@@ -30,7 +30,7 @@
       "max": 100,
       "step": 1,
       "bits": 8,
-      "default": 48
+      "default": 78
     },
     {
       "name": "TONE",
@@ -38,7 +38,7 @@
       "max": 100,
       "step": 1,
       "bits": 8,
-      "default": 57
+      "default": 42
     },
     {
       "name": "SWEEP",
@@ -46,7 +46,7 @@
       "max": 100,
       "step": 1,
       "bits": 8,
-      "default": 45
+      "default": 44
     },
     {
       "name": "ATTACK",
@@ -54,7 +54,7 @@
       "max": 100,
       "step": 1,
       "bits": 8,
-      "default": 63
+      "default": 73
     },
     {
       "name": "RELEASE",
@@ -62,7 +62,7 @@
       "max": 100,
       "step": 1,
       "bits": 8,
-      "default": 72
+      "default": 82
     },
     {
       "name": "LEVEL",
@@ -70,7 +70,7 @@
       "max": 100,
       "step": 1,
       "bits": 8,
-      "default": 76
+      "default": 72
     },
     {
       "name": "RESONANCE",
@@ -78,51 +78,38 @@
       "max": 100,
       "step": 1,
       "bits": 8,
-      "default": 45
+      "default": 63
     }
   ],
   "micro_presets": [
     {
       "name": "DP LEAD",
       "values": [
-        96,
+        100,
+        84,
+        78,
+        42,
+        44,
+        73,
+        82,
         72,
-        48,
-        57,
-        45,
-        63,
-        72,
-        76,
-        45
+        63
       ]
     },
     {
       "name": "DP RHYTHM",
       "values": [
-        88,
-        60,
-        28,
-        49,
-        32,
-        31,
-        53,
-        72,
-        30
-      ]
-    },
-    {
-      "name": "CANDY LEAD",
-      "values": [
-        96,
-        78,
-        59,
-        64,
-        56,
+        100,
         48,
-        64,
-        74,
-        50
+        30,
+        28,
+        24,
+        21,
+        52,
+        84,
+        34
       ]
     }
-  ]
+  ],
+  "no_jump_tables": true
 }

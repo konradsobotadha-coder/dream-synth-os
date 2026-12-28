@@ -23,18 +23,20 @@ jobs:
           cp modules/pedal-effects/bowed-* compute/modules/pedal-effects/
           cp modules/pedal-effects/glassynth-core.h compute/modules/pedal-effects/
           mkdir -p compute/desktop/glassynth
-          cp desktop/glassynth/test-bowed.c compute/desktop/glassynth/
+          cp desktop/glassynth/test-bowed.c desktop/glassynth/test-bowed-tone.c compute/desktop/glassynth/
           cd compute
-          for mod in pad chorus reverb; do
+          for mod in pad chorus reverb harmonic; do
             cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process=${mod}_process -c modules/pedal-effects/bowed-$mod.c -o /tmp/bowed-$mod.o
           done
-          cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx desktop/glassynth/test-bowed.c /tmp/bowed-{pad,chorus,reverb}.o -lm -o /tmp/test-bowed
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx desktop/glassynth/test-bowed.c /tmp/bowed-{pad,chorus,reverb,harmonic}.o -lm -o /tmp/test-bowed
           /tmp/test-bowed
+          cc -std=c11 -O2 -Wall -Wextra -Werror desktop/glassynth/test-bowed-tone.c -lm -o /tmp/test-bowed-tone
+          /tmp/test-bowed-tone
       - run: python3 desktop/glassynth/test-bowed-bridge.py
       - run: JIELI_DEST="$RUNNER_TEMP/jieli" sh tools/setup-toolchain.sh
         working-directory: compute
       - run: echo "JIELI_TOOLCHAIN=$RUNNER_TEMP/jieli/toolchain" >> "$GITHUB_ENV"
-      - run: make build/modules/pedal-effects/bowed-pad.llfx build/modules/pedal-effects/bowed-chorus.llfx build/modules/pedal-effects/bowed-reverb.llfx
+      - run: make build/modules/pedal-effects/bowed-pad.llfx build/modules/pedal-effects/bowed-chorus.llfx build/modules/pedal-effects/bowed-reverb.llfx build/modules/pedal-effects/bowed-harmonic.llfx
         working-directory: compute
       - uses: actions/upload-artifact@v4
         with:

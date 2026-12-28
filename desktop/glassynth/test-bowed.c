@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "../../modules/pedal-effects/bowed-core.h"
+#include "../../modules/pedal-effects/bowed-harmonic-core.h"
 #include "../../modules/pedal-effects/bowed-fx.h"
 #include "../../modules/pedal-effects/bowed-params.h"
 #include "llfx.h"
@@ -7,6 +8,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
+void harmonic_process(void*,const uint8_t*,int32_t*,unsigned);
 void pad_process(void*,const uint8_t*,int32_t*,unsigned);
 void chorus_process(void*,const uint8_t*,int32_t*,unsigned);
 void reverb_process(void*,const uint8_t*,int32_t*,unsigned);
@@ -42,7 +44,22 @@ int main(void){
         for(unsigned j=0;j<32;j++)err=fmaxf(err,fabsf(expected[j]-pcm[j]*(1.f/LLFX_FS)));
     }
     CHECK(peak>.005&&wetdiff>10&&stereodiff>10&&err<.005f);
-    CHECK(sizeof(Chain)==20728);
+    GlassState harmonics[2]={0},h8[2]={0},reference[2]={0};float herr=0;
+    for(unsigned n=0;n<48000;n+=16){
+        int32_t x[32],y[32];float expected[32];
+        for(unsigned j=0;j<16;j++)for(unsigned c=0;c<2;c++){
+            x[2*j+c]=(int32_t)(.07f*sinf((float)(n+j)*.0144f)*LLFX_FS);
+            expected[2*j+c]=hs_sample(&reference[c],x[2*j+c]*(1.f/LLFX_FS),bp_presets[2],48000);
+        }
+        memcpy(y,x,sizeof x);
+        harmonic_process(harmonics,bp_presets[2],x,16);
+        harmonic_process(h8,bp_presets[2],y,8);harmonic_process(h8,bp_presets[2],y+16,8);
+        CHECK(!memcmp(x,y,sizeof x));
+        for(unsigned j=0;j<32;j++)herr=fmaxf(herr,fabsf(expected[j]-x[j]*(1.f/LLFX_FS)));
+    }
+    CHECK(herr<.000001f);
+    printf("PASS harmonic native 8/16 frame exact PCM, float parity %.7f FS\n",herr);
+    CHECK(sizeof(Chain)==20736);
     printf("PASS: native 8/16 frame exact PCM, VST float parity max %.6f FS, bypass unity, stereo FX, state %zu B, peak %.3f\n",err,sizeof(Chain),peak);
     return 0;
 }

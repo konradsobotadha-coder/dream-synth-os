@@ -1,0 +1,115 @@
+{
+  "id": "0x42574853",
+  "version": 1,
+  "name": "HARMONIC SYNTH",
+  "category": "PIT",
+  "abi_minor": 4,
+  "state_bytes": 264,
+  "latency_frames": 0,
+  "sample_rate": 48000,
+  "parameters": [
+    {
+      "name": "MIX",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 100
+    },
+    {
+      "name": "TEXTURE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 95
+    },
+    {
+      "name": "OVERTONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 96
+    },
+    {
+      "name": "TONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 81
+    },
+    {
+      "name": "SWEEP",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 73
+    },
+    {
+      "name": "ATTACK",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 39
+    },
+    {
+      "name": "RELEASE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 65
+    },
+    {
+      "name": "LEVEL",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 58
+    },
+    {
+      "name": "RESONANCE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 73
+    }
+  ],
+  "micro_presets": [
+    {
+      "name": "CANDY LEAD",
+      "values": [
+        100,
+        95,
+        96,
+        81,
+        73,
+        39,
+        65,
+        58,
+        73
+      ]
+    },
+    {
+      "name": "HARMONIC SYNTH",
+      "values": [
+        100,
+        80,
+        30,
+        50,
+        45,
+        18,
+        47,
+        65,
+        41
+      ]
+    }
+  ],
+  "no_jump_tables": true
+}

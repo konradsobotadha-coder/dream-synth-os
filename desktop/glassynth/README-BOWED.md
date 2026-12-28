@@ -1,28 +1,30 @@
-# BOWED alpha 0.4 — development branch
-A new original, input-driven bowed-like DSP, not a reconstruction of Roland HRM.
-Both VST3 and three COMPUTE LLFX modules share exactly the same C signal-processing
-headers. 48 kHz native path: BOWED PAD (PIT) → BOW CHORUS (MOD) → BOW REVERB (REV).
-Separate modules retain the option to disable/omit chorus or reverb; delay is not
-implemented. Existing DREAM SYNTH LLFX module and its preset format are unchanged.
-VST sessions with older format migrate control values, not the former sound.
+# Dream Synth alpha 0.4.1
+Two original signal-driven synth modes: BOWED STRINGS (six narrow bands, strong
+even/odd harmonics, controlled attack) and HARMONIC SYNTH (the three-band
+Dream Synth algorithm revised for pronounced full-wave/octave synthesis).
+Mode selection is on the FX/Synth page. All four factory presets start
+at 100% wet synthesis; MIX reduces it only when requested. Existing sessions
+can load older controls without reproducing the old sound: reload a factory
+preset to hear the revised defaults. Chorus is an analogue-style dual modulated
+delay inspired by broad Juno-style characteristics, not a ROLAND circuit model.
+Reverb feedback is longer; lead default DECAY 95, with up to 18 s tail reported.
 
-Native state: 648 + 4644 + 15436 = 20728 bytes; excludes code, host overhead,
-other modules and firmware. No explicit bulk lookahead or synthesis latency.
-Intentional wet delay and attack envelope are not host buffering. 64 frames at
-48 kHz = 1.333 ms; hardware round-trip latency and scheduling not measured.
-No firmware installer produced by this branch. Native modules are experimental.
-Never flash these artifacts as firmware. A stock-to-Dream installer requires
-separate recovery, hardware revision, SRAM, CPU and flash qualification.
+Both VST3 and COMPUTE LLFX use the same DSP source. Native 48 kHz chain:
+BOWED PAD **or** HARMONIC SYNTH → BOW CHORUS → BOW REVERB. Four separately
+compiled modules, three active at a time. Bend/strum input is audio, not MIDI.
+Native state 20736 bytes for bowed chain (harmonic chain 20352), excludes code
+and host/firmware. No lookahead buffering; physical timing not measured.
+No firmware installer. Do not flash LLFX as firmware.
 
-New VST preset: DreamBowed-3, module 42575044, 17 ordered values. The native
-bridge script bowed_bridge.py transfers values to/from three LLFX-Micro-1
-records using exact templates for pad/chorus/reverb. Do not invent schema hashes.
-The JSON bundle is not a full native pedal preset/scene or a directly flashable
-file. The chain must be installed/configured separately. Fixtures test the
-roundtrip only; actual device and native module metadata must be verified.
+VST JSON DreamSynth-4 uses 18 values including mode; bowed_bridge.py maps
+each mode to its native module plus chorus and reverb using exact LLFX template
+records. It doesn't create native whole-chain scenes or OTA files.
+Old DreamBowed-3 records import with mode BOWED; old DreamSynth-2 and Glassynth-1
+load into Harmonic Synth. Native template fixtures aren't physical device exports.
 
-Host tests: identical PCM for LLFX callbacks 8/16 frames, float/PCM parity,
-independent FX bypass, stereo decorrelation, finite/bounded signal, 17 control
-mapping and bridge. Actual BlackBox CPU time, scheduled DMA, memory headroom,
-physical device validation, subjective tone acceptance remain open. No user
-audio/reference recordings included. Native and VST builds are CI candidates.
+CI builds native LLFX plus Windows/macOS VST3. VST3 packaging now runs an
+unpacked-binary host scan, instantiation, editor creation, audio processing,
+mono/stereo routing, FX controls and state round trip before publishing.
+Host tone tests measure distinct harmonic spectra and long reverb tails.
+Physical BlackBox admission/CPU, hardware latency, REAPER-specific behavior
+and musical acceptance remain to be verified. No user recordings in repo.

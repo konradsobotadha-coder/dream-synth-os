@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Enhanced version of original three-band Dream Synth algorithm.
+// The dry signal is included only by the explicit mix control.
+#pragma once
+#include "glassynth-core.h"
+GS_INLINE float hs_band(GlassState*s,unsigned i,float v,float weight){
+    const float m=gs_abs(v);
+    s->bandEnv[i]+=(m-s->bandEnv[i])*(m>s->bandEnv[i]?s->atk:s->rel);
+    const float e=s->bandEnv[i],drive=s->pole[GS_DRIVE],oct=s->pole[GS_OCTAVE];
+    // Envelope-followed, polarity-preserving saturation and strong full-wave
+    // octave synthesis. Distinct from the bowed engine's six narrow bands.
+    const float z=v/(.0035f+e*.72f+gs_abs(v)*(.28f+.50f*(1.f-drive)));
+    const float reed=z/(1.f+gs_abs(z)*.4f);
+    const float amplitude=e+.18f*m;
+    return weight*amplitude*((.95f-.60f*oct)*reed+(1.4f+3.1f*oct)*gs_abs(reed));
+}
+GS_INLINE float hs_sample(GlassState*s,float x,const uint8_t*p,float sr){
+    if(!s->tick){gs_control(s,p,sr);s->tick=GS_CONTROL_INTERVAL;}--s->tick;
+    x=gs_clip(x,-4.f,4.f);
+    s->inputDC+=s->dcIn*(x-s->inputDC);float h=x-s->inputDC;
+    s->splitLow+=s->low*(h-s->splitLow);s->splitHigh+=s->high*(h-s->splitHigh);
+    float m=gs_abs(h);s->env+=(m-s->env)*(m>s->env?s->atk:s->rel);
+    float acc=hs_band(s,0,s->splitLow,1.65f)+hs_band(s,1,s->splitHigh-s->splitLow,1.75f)+hs_band(s,2,h-s->splitHigh,1.20f);
+    s->wetDC+=s->dcWet*(acc-s->wetDC);float wet=acc-s->wetDC;
+    float v3=wet-s->ic2,v1=s->a1*s->ic1+s->a2*v3,v2=s->ic2+s->a2*s->ic1+s->a3*v3;
+    s->ic1=2.f*v1-s->ic1;s->ic2=2.f*v2-s->ic2;
+    if(gs_abs(s->ic1)<1.e-18f)s->ic1=0.f;
+    if(gs_abs(s->ic2)<1.e-18f)s->ic2=0.f;
+    float mix=s->pole[GS_MIX],y=(x*(1.f-mix)+v2*mix*1.6f)*s->pole[GS_LEVEL]*2.f;
+    if(y>.8f)y=.8f+(y-.8f)/(1.f+5.f*(y-.8f));
+    if(y<-.8f)y=-.8f+(y+.8f)/(1.f-5.f*(y+.8f));
+    return gs_clip(y,-1.f,1.f);
+}

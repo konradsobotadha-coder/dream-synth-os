@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "../../modules/pedal-effects/bowed-core.h"
+#include "../../modules/pedal-effects/bowed-harmonic-core.h"
 #define BFX_MAX_RATE 192000
 #include "../../modules/pedal-effects/bowed-fx.h"
 #include "../../modules/pedal-effects/bowed-params.h"
@@ -8,9 +9,10 @@
 #include <cmath>
 
 #include "presets.generated.h"
-static const char* const bp_names[BP_COUNT]={"Mix","Texture","Overtone","Tone","Sweep","Attack","Release","Level","Resonance","Chorus On","Chorus Mix","Chorus Rate","Chorus Depth","Reverb On","Reverb Mix","Reverb Decay","Reverb Damp"};
-static const char* const bp_ids[BP_COUNT]={"mix","drive","octave","tone","sweep","attack","release","level","resonance","chorus_on","chorus_mix","chorus_rate","chorus_depth","reverb_on","reverb_mix","reverb_decay","reverb_damp"};
-static int bp_max(int i){return i==BP_CH_ON||i==BP_RV_ON?1:100;}
+static const char* const programNames[BP_PROGRAMS]={"Dream Police Lead","Dream Police Rhythm","Candy Lead","Harmonic Synth"};
+static const char* const bp_names[BP_COUNT]={"Mix","Texture","Overtone","Tone","Sweep","Attack","Release","Level","Resonance","Chorus On","Chorus Mix","Chorus Rate","Chorus Depth","Reverb On","Reverb Mix","Reverb Decay","Reverb Damp","Synth Mode"};
+static const char* const bp_ids[BP_COUNT]={"mix","drive","octave","tone","sweep","attack","release","level","resonance","chorus_on","chorus_mix","chorus_rate","chorus_depth","reverb_on","reverb_mix","reverb_decay","reverb_damp","synth_mode"};
+static int bp_max(int i){return i==BP_CH_ON||i==BP_RV_ON||i==BP_MODE?1:100;}
 #include <atomic>
 #include "PanelModel.h"
 
@@ -20,34 +22,42 @@ public:
         for(int i=0;i<BP_COUNT;i++) { auto* v=new juce::AudioParameterInt(juce::ParameterID(bp_ids[i],1),bp_names[i],0,bp_max(i),bp_presets[0][i]); addParameter(v); params[i]=v; }
     }
     const juce::String getName() const override { return "Dream Synth"; }
-    void prepareToPlay(double sr,int) override { rate=(float)(sr>1000.0?sr:48000.0); state={}; chorus={}; reverb={}; }
+    void prepareToPlay(double sr,int) override { rate=(float)(std::isfinite(sr)&&sr>=8000.0?sr:48000.0); state={}; harmonic={}; lastMode=-1; chorus={}; reverb={}; setLatencySamples(0); }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();
-        return in==out && (in==juce::AudioChannelSet::mono()||in==juce::AudioChannelSet::stereo());
+        return (in==juce::AudioChannelSet::mono()||in==juce::AudioChannelSet::stereo())
+            && (out==juce::AudioChannelSet::mono()||out==juce::AudioChannelSet::stereo());
     }
     void processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&) override {
         juce::ScopedNoDenormals noDenormals;
         uint8_t values[BP_COUNT]; for(int i=0;i<BP_COUNT;i++) values[i]=(uint8_t)params[i]->get();
-        if(b.getNumChannels()==0)return;
+        const int mode=values[BP_MODE];
+        if(lastMode!=mode){state={};harmonic={};lastMode=mode;}
+        const int in=getTotalNumInputChannels(),out=getTotalNumOutputChannels();
+        if(b.getNumChannels()==0||in<1||out<1)return;
         auto* left=b.getWritePointer(0);
         auto* right=b.getNumChannels()>1?b.getWritePointer(1):nullptr;
         for(int n=0;n<b.getNumSamples();n++){
-            float l=bow_sample(&state[0],std::isfinite(left[n])?left[n]:0.f,values,rate);
-            float r=right?bow_sample(&state[1],std::isfinite(right[n])?right[n]:0.f,values,rate):l;
+            // Read only connected inputs. A mono guitar feeding a stereo output
+            // must excite both channels, not read an uninitialised output buffer.
+            const float x=std::isfinite(left[n])?left[n]:0.f;
+            const float y=(in>1&&right)?(std::isfinite(right[n])?right[n]:0.f):x;
+            float l=values[BP_MODE]==BP_HARMONIC?hs_sample(&harmonic[0],x,values,rate):bow_sample(&state[0],x,values,rate);
+            float r=in>1?(values[BP_MODE]==BP_HARMONIC?hs_sample(&harmonic[1],y,values,rate):bow_sample(&state[1],y,values,rate)):l;
             bow_chorus(&chorus,&l,&r,values+BP_CH_ON,rate);
             bow_reverb(&reverb,&l,&r,values+BP_RV_ON,rate);
-            left[n]=right?l:(l+r)*.5f;if(right)right[n]=r;
+            left[n]=out>1?l:(l+r)*.5f;if(right)right[n]=out>1?r:0.f;
         }
     }
     bool acceptsMidi() const override {return false;}
     bool producesMidi() const override {return false;}
     bool isMidiEffect() const override {return false;}
-    double getTailLengthSeconds() const override {return 4.;}
-    int getNumPrograms() override {return 3;}
+    double getTailLengthSeconds() const override {return 18.;}
+    int getNumPrograms() override {return BP_PROGRAMS;}
     int getCurrentProgram() override {return program.load();}
-    void setCurrentProgram(int p) override {if(p<0||p>=3)return; program.store(p); for(int i=0;i<BP_COUNT;i++) setParam(i,bp_presets[p][i]);}
-    const juce::String getProgramName(int p) override {return p>=0&&p<3?ds_preset_names[p]:"";}
+    void setCurrentProgram(int p) override {if(p<0||p>=BP_PROGRAMS)return; program.store(p); for(int i=0;i<BP_COUNT;i++) setParam(i,bp_presets[p][i]);}
+    const juce::String getProgramName(int p) override {return p>=0&&p<BP_PROGRAMS?programNames[p]:"";}
     void changeProgramName(int,const juce::String&) override {}
     bool factoryUnchanged() const {
         const int p=program.load();
@@ -57,7 +67,7 @@ public:
     juce::AudioParameterInt& parameter(int i) {return *params[(size_t)i];}
     void setParam(int i,int v) {params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)v));}
     juce::String exportJson() const {
-        auto* obj=new juce::DynamicObject(); obj->setProperty("format","DreamBowed-3"); obj->setProperty("module","42575044"); obj->setProperty("program",program.load());
+        auto* obj=new juce::DynamicObject(); obj->setProperty("format","DreamSynth-4"); obj->setProperty("module","42575044"); obj->setProperty("program",program.load());
         juce::Array<juce::var> arr; for(auto* p:params)arr.add(p->get()); obj->setProperty("values",arr);
         return juce::JSON::toString(juce::var(obj));
     }
@@ -66,18 +76,20 @@ public:
         if(!o)return false;
         const auto format=o->getProperty("format").toString();
         const auto module=o->getProperty("module").toString();
-        const bool legacy=format=="Glassynth-1", old=format=="DreamSynth-2";
-        if((legacy||old)?module!="4753594e":(format!="DreamBowed-3"||module!="42575044"))return false;
+        const bool legacy=format=="Glassynth-1", old=format=="DreamSynth-2", bowed3=format=="DreamBowed-3";
+        if((legacy||old)?module!="4753594e":((!bowed3&&format!="DreamSynth-4")||module!="42575044"))return false;
         const auto values=o->getProperty("values"); auto* arr=values.getArray();
-        const int count=legacy?8:old?(int)GS_COUNT:(int)BP_COUNT;
+        const int count=legacy?8:old?(int)GS_COUNT:bowed3?(int)BP_MODE:(int)BP_COUNT;
         if(!arr||arr->size()!=count)return false;
         for(int i=0;i<count;i++)if(!(*arr)[i].isInt()||(int)(*arr)[i]<0||(int)(*arr)[i]>bp_max(i))return false;
         for(int i=0;i<count;i++)setParam(i,(int)(*arr)[i]);
         if(legacy)setParam(GS_RESONANCE,bp_presets[0][GS_RESONANCE]);
         if(legacy||old){for(int i=GS_COUNT;i<BP_COUNT;i++)setParam(i,(i==BP_CH_ON||i==BP_RV_ON)?0:bp_presets[0][i]);}
+        if(bowed3)setParam(BP_MODE,BP_BOWED);
+        if(legacy||old)setParam(BP_MODE,BP_HARMONIC);
         auto hint=o->getProperty("program");
-        int selected=hint.isInt()&&(int)hint>=0&&(int)hint<3?(int)hint:0;
-        for(int p=0;p<3;p++) {
+        int selected=hint.isInt()&&(int)hint>=0&&(int)hint<BP_PROGRAMS?(int)hint:0;
+        for(int p=0;p<BP_PROGRAMS;p++) {
             bool equal=true;for(int i=0;i<BP_COUNT;i++)equal&=params[i]->get()==bp_presets[p][i];
             if(equal){selected=p;break;}
         }
@@ -89,7 +101,7 @@ public:
     bool hasEditor() const override {return true;}
     juce::AudioProcessorEditor* createEditor() override;
 private:
-    std::array<BowState,2> state{}; BowChorus chorus{}; BowReverb reverb{}; std::array<juce::AudioParameterInt*,BP_COUNT> params{}; float rate=48000.f; std::atomic<int> program{0};
+    std::array<BowState,2> state{}; std::array<GlassState,2> harmonic{}; BowChorus chorus{}; BowReverb reverb{}; std::array<juce::AudioParameterInt*,BP_COUNT> params{}; float rate=48000.f; int lastMode=-1; std::atomic<int> program{0};
 };
 
 namespace {
@@ -190,7 +202,7 @@ public:
         g.setColour(body);g.fillRoundedRectangle(8.f,8.f,744.f,532.f,18.f);
         g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,744.f,532.f,18.f,1.f);
         write(g,"DREAM SYNTH OS",24,24,370,30,25.f,white,true);
-        write(g,"VST3  /  ALPHA 0.4",510,24,221,30,13.f,muted,false,juce::Justification::centredRight);
+        write(g,"VST3  /  ALPHA 0.4.1",510,24,221,30,13.f,muted,false,juce::Justification::centredRight);
         g.setColour(black);g.fillRoundedRectangle(139.f,65.f,482.f,300.f,10.f);
         g.setColour(lcd);g.fillRoundedRectangle(146.f,72.f,468.f,286.f,7.f);
         g.setColour(edge);g.drawRoundedRectangle(146.f,72.f,468.f,286.f,7.f,1.f);
@@ -200,8 +212,8 @@ public:
         write(g,code,486,87,110,23,15.f,muted,false,juce::Justification::centredRight);
         g.setColour(edge);g.drawHorizontalLine(119,163.f,597.f);g.drawHorizontalLine(319,163.f,597.f);
         if(model.page==panel::Home){
-            write(g,processor.factoryUnchanged()?"FACTORY PRESET":"EDITED PRESET",164,134,432,22,12.f,muted,true);
-            write(g,juce::String(ds_preset_names[active]).toUpperCase(),164,157,432,40,28.f,white,true);
+            write(g,processor.parameter(BP_MODE).get()==BP_HARMONIC?"HARMONIC SYNTH":"BOWED STRINGS",164,134,432,22,12.f,muted,true);
+            write(g,juce::String(programNames[active]).toUpperCase(),164,157,432,40,28.f,white,true);
             const char* blocks[]={"SYN","MOD","DLY","REV"};
             for(int i=0;i<4;i++){
                 const int x=164+i*111;
@@ -211,7 +223,7 @@ public:
                 write(g,blocks[i],x,220,101,22,15.f,enabled?white:muted,true,juce::Justification::centred);
                 write(g,i==2?"N/A":enabled?"ON":"OFF",x,241,101,23,12.f,enabled?white:muted,false,juce::Justification::centred);
             }
-            write(g,juce::String("SELECT: ")+ds_preset_names[model.pending],164,280,432,26,15.f,ice);
+            write(g,juce::String("SELECT: ")+programNames[model.pending],164,280,432,26,15.f,ice);
             write(g,"PARA: SELECT  /  PUSH: LOAD",164,327,432,21,12.f,ice);
         } else if(!model.canEdit()){
             write(g,"NOT INSTALLED IN ALPHA",164,166,432,42,24.f,white,true);
@@ -271,7 +283,7 @@ private:
     void syncPara(){
         const bool home=model.page==panel::Home,editable=model.canEdit();
         para.setEnabled(home||editable);paraPush.setEnabled(home||editable);
-        if(home){para.setRange(0,2,1);para.setValue(model.pending,juce::dontSendNotification);paraPush.setButtonText("LOAD");}
+        if(home){para.setRange(0,BP_PROGRAMS-1,1);para.setValue(model.pending,juce::dontSendNotification);paraPush.setButtonText("LOAD");}
         else if(editable){
             if(model.editing){para.setRange(0,bp_max(model.parameter()),1);para.setValue(processor.parameter(model.parameter()).get(),juce::dontSendNotification);}
             else {para.setRange(0,panel::counts[model.page]-1,1);para.setValue(model.cursor,juce::dontSendNotification);}
@@ -287,6 +299,9 @@ private:
             rowButtons[i].setToggleState(model.cursor==i,juce::dontSendNotification);
             if(!rowSliders[i].isMouseButtonDown()){
                 if(rowSliders[i].getMaximum()!=bp_max(param))rowSliders[i].setRange(0,bp_max(param),1);
+                if(param==BP_MODE)rowSliders[i].textFromValueFunction=[](double v){return juce::String(v>=.5?"SYN":"BOW");};
+                else if(param==BP_CH_ON||param==BP_RV_ON)rowSliders[i].textFromValueFunction=[](double v){return juce::String(v>=.5?"ON":"OFF");};
+                else rowSliders[i].textFromValueFunction=nullptr;
                 rowSliders[i].setValue(processor.parameter(param).get(),juce::dontSendNotification);
             }
         }
