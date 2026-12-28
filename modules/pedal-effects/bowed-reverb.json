@@ -1,0 +1,44 @@
+{
+  "id": "0x42575256",
+  "version": 1,
+  "name": "BOW REVERB",
+  "category": "REV",
+  "abi_minor": 4,
+  "state_bytes": 15436,
+  "latency_frames": 0,
+  "sample_rate": 48000,
+  "parameters": [
+    {
+      "name": "ON",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "MIX",
+      "min": 0,
+      "max": 100,
+      "default": 33,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "DECAY",
+      "min": 0,
+      "max": 100,
+      "default": 73,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "DAMP",
+      "min": 0,
+      "max": 100,
+      "default": 53,
+      "step": 1,
+      "bits": 8
+    }
+  ]
+}

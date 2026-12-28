@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <juce_audio_utils/juce_audio_utils.h>
-#include "../../modules/pedal-effects/glassynth-core.h"
+#include "../../modules/pedal-effects/bowed-core.h"
+#define BFX_MAX_RATE 192000
+#include "../../modules/pedal-effects/bowed-fx.h"
+#include "../../modules/pedal-effects/bowed-params.h"
 #include <array>
 #include <cmath>
 
 #include "presets.generated.h"
+static const char* const bp_names[BP_COUNT]={"Mix","Texture","Overtone","Tone","Sweep","Attack","Release","Level","Resonance","Chorus On","Chorus Mix","Chorus Rate","Chorus Depth","Reverb On","Reverb Mix","Reverb Decay","Reverb Damp"};
+static const char* const bp_ids[BP_COUNT]={"mix","drive","octave","tone","sweep","attack","release","level","resonance","chorus_on","chorus_mix","chorus_rate","chorus_depth","reverb_on","reverb_mix","reverb_decay","reverb_damp"};
+static int bp_max(int i){return i==BP_CH_ON||i==BP_RV_ON?1:100;}
 #include <atomic>
 #include "PanelModel.h"
 
 class GlassProcessor : public juce::AudioProcessor {
 public:
     GlassProcessor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)) {
-        for(int i=0;i<GS_COUNT;i++) { auto* v=new juce::AudioParameterInt(juce::ParameterID(ds_ids[i],1),ds_names[i],0,100,ds_presets[0][i]); addParameter(v); params[i]=v; }
+        for(int i=0;i<BP_COUNT;i++) { auto* v=new juce::AudioParameterInt(juce::ParameterID(bp_ids[i],1),bp_names[i],0,bp_max(i),bp_presets[0][i]); addParameter(v); params[i]=v; }
     }
     const juce::String getName() const override { return "Dream Synth"; }
-    void prepareToPlay(double sr,int) override { rate=(float)(sr>1000.0?sr:48000.0); state={}; }
+    void prepareToPlay(double sr,int) override { rate=(float)(sr>1000.0?sr:48000.0); state={}; chorus={}; reverb={}; }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();
@@ -22,44 +28,57 @@ public:
     }
     void processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&) override {
         juce::ScopedNoDenormals noDenormals;
-        uint8_t values[GS_COUNT]; for(int i=0;i<GS_COUNT;i++) values[i]=(uint8_t)params[i]->get();
-        for(int c=0;c<b.getNumChannels() && c<2;c++) { auto* p=b.getWritePointer(c); for(int n=0;n<b.getNumSamples();n++) p[n]=gs_sample(&state[(size_t)c],std::isfinite(p[n])?p[n]:0.f,values,rate); }
+        uint8_t values[BP_COUNT]; for(int i=0;i<BP_COUNT;i++) values[i]=(uint8_t)params[i]->get();
+        if(b.getNumChannels()==0)return;
+        auto* left=b.getWritePointer(0);
+        auto* right=b.getNumChannels()>1?b.getWritePointer(1):nullptr;
+        for(int n=0;n<b.getNumSamples();n++){
+            float l=bow_sample(&state[0],std::isfinite(left[n])?left[n]:0.f,values,rate);
+            float r=right?bow_sample(&state[1],std::isfinite(right[n])?right[n]:0.f,values,rate):l;
+            bow_chorus(&chorus,&l,&r,values+BP_CH_ON,rate);
+            bow_reverb(&reverb,&l,&r,values+BP_RV_ON,rate);
+            left[n]=right?l:(l+r)*.5f;if(right)right[n]=r;
+        }
     }
     bool acceptsMidi() const override {return false;}
     bool producesMidi() const override {return false;}
     bool isMidiEffect() const override {return false;}
-    double getTailLengthSeconds() const override {return .15;}
+    double getTailLengthSeconds() const override {return 4.;}
     int getNumPrograms() override {return 3;}
     int getCurrentProgram() override {return program.load();}
-    void setCurrentProgram(int p) override {if(p<0||p>=3)return; program.store(p); for(int i=0;i<GS_COUNT;i++) setParam(i,ds_presets[p][i]);}
+    void setCurrentProgram(int p) override {if(p<0||p>=3)return; program.store(p); for(int i=0;i<BP_COUNT;i++) setParam(i,bp_presets[p][i]);}
     const juce::String getProgramName(int p) override {return p>=0&&p<3?ds_preset_names[p]:"";}
     void changeProgramName(int,const juce::String&) override {}
     bool factoryUnchanged() const {
         const int p=program.load();
-        for(int i=0;i<GS_COUNT;i++)if(params[i]->get()!=ds_presets[p][i])return false;
+        for(int i=0;i<BP_COUNT;i++)if(params[i]->get()!=bp_presets[p][i])return false;
         return true;
     }
     juce::AudioParameterInt& parameter(int i) {return *params[(size_t)i];}
     void setParam(int i,int v) {params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)v));}
     juce::String exportJson() const {
-        auto* obj=new juce::DynamicObject(); obj->setProperty("format","DreamSynth-2"); obj->setProperty("module","4753594e"); obj->setProperty("program",program.load());
+        auto* obj=new juce::DynamicObject(); obj->setProperty("format","DreamBowed-3"); obj->setProperty("module","42575044"); obj->setProperty("program",program.load());
         juce::Array<juce::var> arr; for(auto* p:params)arr.add(p->get()); obj->setProperty("values",arr);
         return juce::JSON::toString(juce::var(obj));
     }
     bool importJson(const juce::String& txt) {
         auto v=juce::JSON::parse(txt); auto* o=v.getDynamicObject();
-        if(!o||o->getProperty("module").toString()!="4753594e")return false;
-        auto format=o->getProperty("format").toString();
-        bool legacy=format=="Glassynth-1";
-        if(!legacy&&format!="DreamSynth-2")return false;
-        const auto values=o->getProperty("values"); auto* arr=values.getArray(); if(!arr||arr->size()!=(legacy?8:GS_COUNT))return false;
-        for(auto& a:*arr)if(!a.isInt()||(int)a<0||(int)a>100)return false;
-        for(int i=0;i<arr->size();i++)setParam(i,(int)(*arr)[i]);
-        if(legacy)setParam(GS_RESONANCE,ds_presets[0][GS_RESONANCE]);
+        if(!o)return false;
+        const auto format=o->getProperty("format").toString();
+        const auto module=o->getProperty("module").toString();
+        const bool legacy=format=="Glassynth-1", old=format=="DreamSynth-2";
+        if((legacy||old)?module!="4753594e":(format!="DreamBowed-3"||module!="42575044"))return false;
+        const auto values=o->getProperty("values"); auto* arr=values.getArray();
+        const int count=legacy?8:old?(int)GS_COUNT:(int)BP_COUNT;
+        if(!arr||arr->size()!=count)return false;
+        for(int i=0;i<count;i++)if(!(*arr)[i].isInt()||(int)(*arr)[i]<0||(int)(*arr)[i]>bp_max(i))return false;
+        for(int i=0;i<count;i++)setParam(i,(int)(*arr)[i]);
+        if(legacy)setParam(GS_RESONANCE,bp_presets[0][GS_RESONANCE]);
+        if(legacy||old){for(int i=GS_COUNT;i<BP_COUNT;i++)setParam(i,(i==BP_CH_ON||i==BP_RV_ON)?0:bp_presets[0][i]);}
         auto hint=o->getProperty("program");
         int selected=hint.isInt()&&(int)hint>=0&&(int)hint<3?(int)hint:0;
         for(int p=0;p<3;p++) {
-            bool equal=true;for(int i=0;i<GS_COUNT;i++)equal&=params[i]->get()==ds_presets[p][i];
+            bool equal=true;for(int i=0;i<BP_COUNT;i++)equal&=params[i]->get()==bp_presets[p][i];
             if(equal){selected=p;break;}
         }
         program.store(selected);
@@ -70,7 +89,7 @@ public:
     bool hasEditor() const override {return true;}
     juce::AudioProcessorEditor* createEditor() override;
 private:
-    std::array<GlassState,2> state{}; std::array<juce::AudioParameterInt*,GS_COUNT> params{}; float rate=48000.f; std::atomic<int> program{0};
+    std::array<BowState,2> state{}; BowChorus chorus{}; BowReverb reverb{}; std::array<juce::AudioParameterInt*,BP_COUNT> params{}; float rate=48000.f; std::atomic<int> program{0};
 };
 
 namespace {
@@ -160,7 +179,7 @@ public:
         next.onClick=[this]{load(processor.getCurrentProgram()+1);};
         importButton.onClick=[this]{choose(false);};exportButton.onClick=[this]{choose(true);};
         status.setColour(juce::Label::textColourId,muted);status.setJustificationType(juce::Justification::centredLeft);
-        status.setText("Preset JSON compatible with BlackBox",juce::dontSendNotification);addAndMakeVisible(status);
+        status.setText("BOWED  /  native preset bridge (experimental)",juce::dontSendNotification);addAndMakeVisible(status);
         setSize(760,548);go(panel::Home);startTimerHz(30);
     }
     ~GlassEditor() override {
@@ -171,7 +190,7 @@ public:
         g.setColour(body);g.fillRoundedRectangle(8.f,8.f,744.f,532.f,18.f);
         g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,744.f,532.f,18.f,1.f);
         write(g,"DREAM SYNTH OS",24,24,370,30,25.f,white,true);
-        write(g,"VST3  /  ALPHA 0.3",510,24,221,30,13.f,muted,false,juce::Justification::centredRight);
+        write(g,"VST3  /  ALPHA 0.4",510,24,221,30,13.f,muted,false,juce::Justification::centredRight);
         g.setColour(black);g.fillRoundedRectangle(139.f,65.f,482.f,300.f,10.f);
         g.setColour(lcd);g.fillRoundedRectangle(146.f,72.f,468.f,286.f,7.f);
         g.setColour(edge);g.drawRoundedRectangle(146.f,72.f,468.f,286.f,7.f,1.f);
@@ -186,10 +205,11 @@ public:
             const char* blocks[]={"SYN","MOD","DLY","REV"};
             for(int i=0;i<4;i++){
                 const int x=164+i*111;
-                g.setColour(i==0?juce::Colour(0xff1766b5):juce::Colour(0xff162231));
+                const bool enabled=i==0||(i==1&&processor.parameter(BP_CH_ON).get())||(i==3&&processor.parameter(BP_RV_ON).get());
+                g.setColour(enabled?juce::Colour(0xff1766b5):juce::Colour(0xff162231));
                 g.fillRoundedRectangle((float)x,215.f,101.f,57.f,5.f);
-                write(g,blocks[i],x,220,101,22,15.f,i==0?white:muted,true,juce::Justification::centred);
-                write(g,i==0?"ON":"N/A",x,241,101,23,12.f,i==0?white:muted,false,juce::Justification::centred);
+                write(g,blocks[i],x,220,101,22,15.f,enabled?white:muted,true,juce::Justification::centred);
+                write(g,i==2?"N/A":enabled?"ON":"OFF",x,241,101,23,12.f,enabled?white:muted,false,juce::Justification::centred);
             }
             write(g,juce::String("SELECT: ")+ds_preset_names[model.pending],164,280,432,26,15.f,ice);
             write(g,"PARA: SELECT  /  PUSH: LOAD",164,327,432,21,12.f,ice);
@@ -228,7 +248,7 @@ private:
         addAndMakeVisible(s);
     }
     void editParam(int i,int v,int gesture){
-        if(i<0||i>=GS_COUNT)return;
+        if(i<0||i>=BP_COUNT)return;
         auto& param=processor.parameter(i);
         if(param.get()==v)return;
         const bool ongoing=gesture==i;
@@ -253,7 +273,7 @@ private:
         para.setEnabled(home||editable);paraPush.setEnabled(home||editable);
         if(home){para.setRange(0,2,1);para.setValue(model.pending,juce::dontSendNotification);paraPush.setButtonText("LOAD");}
         else if(editable){
-            if(model.editing){para.setRange(0,100,1);para.setValue(processor.parameter(model.parameter()).get(),juce::dontSendNotification);}
+            if(model.editing){para.setRange(0,bp_max(model.parameter()),1);para.setValue(processor.parameter(model.parameter()).get(),juce::dontSendNotification);}
             else {para.setRange(0,panel::counts[model.page]-1,1);para.setValue(model.cursor,juce::dontSendNotification);}
             paraPush.setButtonText(model.editing?"OK":"EDIT");
         }else paraPush.setButtonText("N/A");
@@ -265,8 +285,10 @@ private:
             if(!visible)continue;
             rowButtons[i].setButtonText(panel::parameterLabels[param]);
             rowButtons[i].setToggleState(model.cursor==i,juce::dontSendNotification);
-            if(!rowSliders[i].isMouseButtonDown())
+            if(!rowSliders[i].isMouseButtonDown()){
+                if(rowSliders[i].getMaximum()!=bp_max(param))rowSliders[i].setRange(0,bp_max(param),1);
                 rowSliders[i].setValue(processor.parameter(param).get(),juce::dontSendNotification);
+            }
         }
     }
     void timerCallback() override {

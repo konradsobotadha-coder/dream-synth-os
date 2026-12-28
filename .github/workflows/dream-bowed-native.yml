@@ -1,0 +1,43 @@
+name: Dream Synth BOWED native LLFX
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'modules/pedal-effects/bowed-*'
+      - 'desktop/glassynth/test-bowed*'
+      - '.github/workflows/dream-bowed-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: alexknip-volgastimme/compute-blackbox
+          ref: 23885f19286eef30035b66c9f0d6328b8d5dde8d
+          path: compute
+      - run: |
+          cp modules/pedal-effects/bowed-* compute/modules/pedal-effects/
+          cp modules/pedal-effects/glassynth-core.h compute/modules/pedal-effects/
+          mkdir -p compute/desktop/glassynth
+          cp desktop/glassynth/test-bowed.c compute/desktop/glassynth/
+          cd compute
+          for mod in pad chorus reverb; do
+            cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process=${mod}_process -c modules/pedal-effects/bowed-$mod.c -o /tmp/bowed-$mod.o
+          done
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx desktop/glassynth/test-bowed.c /tmp/bowed-{pad,chorus,reverb}.o -lm -o /tmp/test-bowed
+          /tmp/test-bowed
+      - run: python3 desktop/glassynth/test-bowed-bridge.py
+      - run: JIELI_DEST="$RUNNER_TEMP/jieli" sh tools/setup-toolchain.sh
+        working-directory: compute
+      - run: echo "JIELI_TOOLCHAIN=$RUNNER_TEMP/jieli/toolchain" >> "$GITHUB_ENV"
+      - run: make build/modules/pedal-effects/bowed-pad.llfx build/modules/pedal-effects/bowed-chorus.llfx build/modules/pedal-effects/bowed-reverb.llfx
+        working-directory: compute
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dream-Bowed-LLFX-alpha
+          path: compute/build/modules/pedal-effects/bowed-*.llfx
+          if-no-files-found: error
