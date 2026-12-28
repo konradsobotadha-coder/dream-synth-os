@@ -18,10 +18,14 @@ jobs:
           repository: alexknip-volgastimme/compute-blackbox
           ref: 23885f19286eef30035b66c9f0d6328b8d5dde8d
           path: compute
-      - name: Meter tests and exact source overlay
+      - name: Meter and startup tests, exact source overlay
         run: |
           cc -std=c11 -Wall -Wextra -Werror dream-panel/test-vintage-meter.c -o /tmp/test-meter
           /tmp/test-meter
+          mkdir -p /tmp/dream-boot-include
+          cp dream-panel/vintage_meter.h /tmp/dream-boot-include/dream_vintage_meter.h
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I /tmp/dream-boot-include dream-panel/test-startup.c -o /tmp/test-startup
+          /tmp/test-startup
           python3 dream-panel/apply-vintage.py compute
           cd compute
           git diff --check
@@ -40,7 +44,7 @@ jobs:
           python3 tests/package.py build/m12-modern
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Vintage-BlackBox-0.4.4-engineering-only
+          name: Dream-Vintage-BlackBox-0.4.4-startup-engineering-only
           # Never publish flashable images until hardware and stock migration are validated.
           path: |
             compute/build/m12-unified/compute.map

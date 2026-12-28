@@ -104,3 +104,17 @@ static __attribute__((noinline,minsize)) void live_view(unsigned faults,uint32_t
         }
         // Empty strips must overwrite the preceding screen as well.''')
 ])
+
+# Dream startup: keep the original COMPUTE duration and exit paths. Keep the
+# original wordmark helper for OTA/recovery and the upstream display fixture.
+shutil.copyfile(Path(__file__).with_name('startup.h'),root/'firmware/hardware/dream_startup.h')
+patch('firmware/hardware/m8_screen.h',[
+    ('static unsigned startup_step(unsigned elapsed,unsigned previous)',
+     'static inline unsigned startup_step(unsigned elapsed,unsigned previous)')
+])
+patch('firmware/core/compute.c',[
+    ('#include "m8_screen.h"', '#include "m8_screen.h"\n#include "dream_startup.h"'),
+    ('        wordmark_strip(0,LOGO_W,COMPUTE_YELLOW);','        dream_boot_begin();'),
+    ('previous_phase=startup_step(now-splash_at,previous_phase);',
+     'previous_phase=dream_boot_step(now-splash_at,previous_phase);')
+])
