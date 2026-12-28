@@ -1,15 +1,19 @@
 # Dream Synth OS
 
-Open-source, guitar-driven audio synthesizer for **VST3 (macOS and Windows)** and an experimental LLFX overlay for M-VAVE BlackBox running [COMPUTE](https://github.com/alexknip-volgastimme/compute-blackbox).
+Open-source, guitar-driven audio synthesizer for **VST3 (macOS and Windows)** and **M-VAVE BlackBox**.
 
-**Desktop alpha 0.3 / LLFX engine 0.2.** Mono/stereo audio effect, no MIDI tracking or independent oscillators. The original shared DSP uses harmonic waveshaping, envelope response and dynamic filtering. Three factory presets are starting points, not verified reproductions of recorded sounds.
+## Firmware vision
+
+Dream Synth OS is being developed as an independent firmware and software ecosystem for BlackBox, with its own interface, integrated guitar-synthesis engine, factory presets, and a dedicated installer. It builds on the open-source [COMPUTE](https://github.com/alexknip-volgastimme/compute-blackbox) codebase and its hardware support, with full GPL attribution. COMPUTE is the technical foundation, not a separate prerequisite intended for the final user workflow. The goal is direct installation from supported stock firmware with the Dream Synth OS installer and preset interoperability with the VST3. This standalone firmware and installer are **in development**, not yet ready for installation. Current pedal prototypes use LLFX modules and engineering firmware builds for validation.
+
+**This main-branch snapshot: desktop alpha 0.3 / LLFX engine 0.2.** Mono/stereo audio effect, no MIDI tracking or independent oscillators. The original shared DSP uses harmonic waveshaping, envelope response and dynamic filtering. Three factory presets are starting points, not verified reproductions of recorded sounds.
 
 ## Status and downloads
 
 - [GitHub Actions](https://github.com/konradsobotadha-coder/dream-synth-os/actions) — build status and downloadable VST3 artifacts (Windows x64 and macOS Universal, when successful).
 - [VST3 build and usage instructions](desktop/glassynth/README-VST3.md).
 - [COMPUTE integration instructions](desktop/glassynth/README.md).
-- The Windows alpha 0.3 CI build succeeded. Native DAW testing and physical pedal qualification are still outstanding. Do not treat CI artifacts as a signed production release.
+- The Windows alpha 0.3 CI build succeeded. For the newer Vintage Digital alpha, see the [0.4.3 development branch](https://github.com/konradsobotadha-coder/dream-synth-os/tree/vintage-alpha-0.4.3). The standalone installer and physical pedal qualification are still outstanding. Do not treat CI artifacts as a signed production release.
 
 ## Contribute
 
@@ -22,7 +26,7 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md), our [project conduct guidelines](
 - `desktop/glassynth/`: JUCE VST3, panel model, tests and preset bridge
 - `.github/workflows/`: automated builds
 
-The native pedal build requires the separate COMPUTE repository and its pinned toolchain. This repository does **not** contain a ready-to-flash firmware image. Chorus, delay and reverb are not implemented in the desktop alpha.
+The current experimental native build uses pinned COMPUTE source and its toolchain. This is a development arrangement, not the target installation experience. This repository does **not** yet contain a ready-to-flash Dream Synth OS installer. The eventual standalone firmware must be validated on supported BlackBox revisions before release. Chorus, delay and reverb are not implemented in this main-branch desktop snapshot; newer development branches include those effects.
 
 ## License and credits
 
