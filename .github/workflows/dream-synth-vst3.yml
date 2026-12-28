@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +24,7 @@ jobs:
           ref: 8.0.18-security
           path: JUCE
       - if: runner.os == 'macOS'
-        run: cmake -S desktop/glassynth -B build -DJUCE_ROOT="${{ github.workspace }}/JUCE" -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+        run: cmake -S desktop/glassynth -B build -DJUCE_ROOT="${{ github.workspace }}/JUCE" -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64"
       - if: runner.os == 'Windows'
         run: cmake -S desktop/glassynth -B build -DJUCE_ROOT="${{ github.workspace }}/JUCE" -A x64
       - run: cmake --build build --config Release --parallel 2
@@ -34,12 +34,13 @@ jobs:
         run: |
           bundle="build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3"
           test -f "$bundle/Contents/MacOS/Dream Synth"
-          lipo -verify_arch arm64 x86_64 "$bundle/Contents/MacOS/Dream Synth"
+          test "$(uname -m)" = arm64
+          test "$(lipo -archs "$bundle/Contents/MacOS/Dream Synth")" = arm64
           codesign --force --deep --sign - "$bundle"
           codesign --verify --deep --strict "$bundle"
-          ditto -c -k --keepParent "$bundle" Dream-Synth-0.4.3-macOS-universal.vst3.zip
+          ditto -c -k --keepParent "$bundle" Dream-Synth-0.4.3-macOS-arm64.vst3.zip
           mkdir -p package-test
-          ditto -x -k Dream-Synth-0.4.3-macOS-universal.vst3.zip package-test
+          ditto -x -k Dream-Synth-0.4.3-macOS-arm64.vst3.zip package-test
           build/dream_vst3_smoke "$PWD/package-test/Dream Synth.vst3"
       - if: runner.os == 'Windows'
         shell: pwsh
@@ -52,6 +53,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Packaged VST3 host smoke failed" }
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Synth-0.4.3-VST3-${{ matrix.os }}
+          name: Dream-Synth-0.4.3-VST3-${{ runner.os == 'macOS' && 'macOS-arm64' || 'Windows-x64' }}
           path: Dream-Synth-*.vst3.zip
           if-no-files-found: error
