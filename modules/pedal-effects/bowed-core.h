@@ -3,7 +3,7 @@
 // No pitch detector, voice allocation, free-running oscillator or hard clipping
 // in the synthesis path. The guitar itself supplies the phase and articulation.
 #pragma once
-#include "glassynth-core.h"
+#include "bowed-envelope.h"
 enum { BOW_BANDS=6, BOW_CONTROL=16 };
 typedef struct { float ic1,ic2; } BowFilter;
 typedef struct {
@@ -12,6 +12,7 @@ typedef struct {
     float p[GS_COUNT], dc, fast, slow, onset, gate, sustain, wetDC, outputEnv;
     float dcA,fastA,slowA,riseA,fallA,sideA,gateOpenA,gateCloseA,holdA,c1,c2,c3;
     uint32_t initialized,tick;
+    DreamEnvelope envelope;
 } BowState;
 GS_INLINE void bow_coeff(float f,float sr,float q,float *g,float *a1,float *a2,float *a3) {
     float x=3.14159265f*gs_clip(f,12.f,sr*.19f)/sr,z=x*x;
@@ -46,7 +47,8 @@ GS_INLINE void bow_control(BowState *s,const uint8_t *raw,float sr) {
         s->gateOpenA=gs_ms(2.f,sr);s->gateCloseA=gs_ms(80.f,sr);
         s->holdA=gs_ms(22.f,sr);
     }
-    s->riseA=gs_ms(3.f+90.f*p[GS_ATTACK]*p[GS_ATTACK],sr);
+    sx_control(&s->envelope,raw,sr,p[GS_ATTACK],p[GS_RELEASE]);
+    s->riseA=s->envelope.attack;
     s->fallA=gs_ms(40.f+330.f*p[GS_RELEASE]*p[GS_RELEASE],sr);
     // Touch moves the low-pass cutoff; the lower end remains intact for Bass VI.
     float cutoff=420.f+3100.f*p[GS_TONE]*p[GS_TONE]+2600.f*p[GS_SWEEP]*gs_clip(s->slow*8.f,0.f,1.f);
@@ -70,7 +72,7 @@ GS_INLINE void bow_band(BowState*s,unsigned b,float h,float weight,float ow,floa
         const float z2=z*z;
         const float odd=v*(z2-.95f);
         const float texture=p[GS_DRIVE];
-        *f+=weight*((.52f-.36f*texture)*v+(.12f+.85f*texture)*odd);
+        *f+=weight*((.52f-.36f*texture)*v+(.12f+.85f*texture)*odd*s->envelope.odd);
         const float q2=v*z;
         s->sideDC[b]+=(q2-s->sideDC[b])*s->sideA;
         *oct+=(q2-s->sideDC[b])*ow;
@@ -83,14 +85,12 @@ GS_INLINE float bow_sample(BowState *s,float x,const uint8_t *raw,float sr) {
     float m=gs_abs(h);
     s->fast+=(m-s->fast)*s->fastA;
     s->slow+=(m-s->slow)*s->slowA;
-    // The fast detector only controls gain; no pitch extraction or note gate.
-    // Two time scales tame initial pick transients without retriggering each cycle.
-    float gateTarget=gs_clip((s->fast-.00018f)*1800.f,0.f,1.f);
-    s->gate+=(gateTarget-s->gate)*(gateTarget>s->gate?s->gateOpenA:s->gateCloseA);
-    s->onset+=(s->gate-s->onset)*(s->gate>s->onset?s->riseA:s->fallA);
+    const float swell=sx_step(&s->envelope,h,sr);
     float leveling=1.f/(.016f+s->slow);
     // Soft compression of the envelope, not of individual waveform samples.
     float target=gs_clip(.055f*leveling,.65f,3.8f);
+    target=1.f+(target-1.f)*2.f*s->envelope.sustain;
+    target=gs_clip(target,.35f,5.f);
     s->sustain+=(target-s->sustain)*s->holdA;
     const float *p=s->p;
     float f=0.f,oct=0.f;
@@ -100,9 +100,7 @@ GS_INLINE float bow_sample(BowState *s,float x,const uint8_t *raw,float sr) {
     bow_band(s,3,h,1.15f,1.f,&f,&oct);
     bow_band(s,4,h,1.05f,.35f,&f,&oct);
     bow_band(s,5,h,.65f,.35f,&f,&oct);
-    float transient=gs_clip((s->fast-s->slow)/(.008f+s->fast),0.f,.85f);
-    float swell=s->onset*(1.f-.65f*transient);
-    float wet=(.47f*f+(.20f+2.7f*p[GS_OCTAVE])*oct)*s->sustain*swell;
+    float wet=(.47f*f+(.20f+2.7f*p[GS_OCTAVE])*oct*s->envelope.even)*s->sustain*swell;
     float bp,lp;bow_svf(&s->color,wet,s->c1,s->c2,s->c3,&bp,&lp);
     wet=lp;
     s->wetDC+=(wet-s->wetDC)*s->dcA;wet-=s->wetDC;

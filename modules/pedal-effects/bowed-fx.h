@@ -62,3 +62,34 @@ GS_INLINE void bow_reverb(BowReverb*s,float*l,float*r,const uint8_t*p,float rate
     const float m=s->mix,wl=(v0+v1-v2+v3)*.5f,wr=(v0-v1+v2+v3)*.5f;
     *l=gs_clip(*l*(1.f-.6f*m)+wl*m,-1.f,1.f);*r=gs_clip(*r*(1.f-.6f*m)+wr*m,-1.f,1.f);
 }
+
+// A bandwidth-limited delay line at one quarter of the sample rate.
+// Direct stereo signal is unbuffered; only repeats are downsampled.
+enum { BD_N=(BFX_MAX_RATE*650/4000+8) };
+typedef struct {
+    int16_t ring[BD_N];unsigned pos,phase;
+    float input1,input2,wetL,wetR,targetL,targetR,mix,time,feedback;
+} BowDelay;
+GS_INLINE float bfx_delay_ms(float p){return 40.f+610.f*gs_clip(p,0.f,1.f);}
+GS_INLINE void bow_delay(BowDelay*s,float*l,float*r,const uint8_t*p,float rate){
+    if(rate<8000.f||rate>BFX_MAX_RATE)return;
+    float smooth=gs_ms(18.f,rate);
+    s->mix+=smooth*((p[BFX_ON]?p[BFX_MIX]*.01f:0.f)-s->mix);
+    if(s->time==0.f)s->time=bfx_delay_ms(p[BFX_A]*.01f);
+    s->time+=gs_ms(65.f,rate)*(bfx_delay_ms(p[BFX_A]*.01f)-s->time);
+    s->feedback+=smooth*(.84f*p[BFX_B]*.01f-s->feedback);
+    float lp=gs_coeff(2600.f,rate);
+    const float input=p[BFX_ON]?(*l+*r)*.5f:0.f;
+    s->input1+=lp*(input-s->input1);s->input2+=lp*(s->input1-s->input2);
+    if(++s->phase==4){
+        s->phase=0;float d=gs_clip(s->time*rate*.00025f,1.f,BD_N-2.f);
+        s->targetL=bfx_read(s->ring,BD_N,s->pos,d*.78f);
+        s->targetR=bfx_read(s->ring,BD_N,s->pos,d);
+        s->ring[s->pos]=bfx_pack(s->input2+s->targetR*s->feedback);
+        if(++s->pos==BD_N)s->pos=0;
+    }
+    s->wetL+=lp*(s->targetL-s->wetL);s->wetR+=lp*(s->targetR-s->wetR);
+    float m=s->mix;
+    *l=gs_clip(*l*(1.f-.35f*m)+s->wetL*m,-1.f,1.f);
+    *r=gs_clip(*r*(1.f-.35f*m)+s->wetR*m,-1.f,1.f);
+}

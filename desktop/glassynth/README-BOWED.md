@@ -1,30 +1,38 @@
-# Dream Synth alpha 0.4.1
-Two original signal-driven synth modes: BOWED STRINGS (six narrow bands, strong
-even/odd harmonics, controlled attack) and HARMONIC SYNTH (the three-band
-Dream Synth algorithm revised for pronounced full-wave/octave synthesis).
-Mode selection is on the FX/Synth page. All four factory presets start
-at 100% wet synthesis; MIX reduces it only when requested. Existing sessions
-can load older controls without reproducing the old sound: reload a factory
-preset to hear the revised defaults. Chorus is an analogue-style dual modulated
-delay inspired by broad Juno-style characteristics, not a ROLAND circuit model.
-Reverb feedback is longer; lead default DECAY 95, with up to 18 s tail reported.
+# Dream Synth alpha 0.4.2
+Two original audio-driven synth modes: BOWED STRINGS and HARMONIC SYNTH. No
+pitch tracker or lookahead. Five factory presets including BOWED SWELL PAD,
+which is full wet synthesis with chorus, delay and reverb disabled.
+Controls: FX mode/texture/overtone/even-odd balance; AMP attack/release/sustain/
+legato; CAB output and input sensitivity/velvet attack; FILTER tone/sweep/
+resonance; MOD/DLY/REV independently switchable. FILTER is an additional
+logical VST page; native module exposes its 14 controls through the LLFX list.
+No meters added.
 
-Both VST3 and COMPUTE LLFX use the same DSP source. Native 48 kHz chain:
-BOWED PAD **or** HARMONIC SYNTH → BOW CHORUS → BOW REVERB. Four separately
-compiled modules, three active at a time. Bend/strum input is audio, not MIDI.
-Native state 20736 bytes for bowed chain (harmonic chain 20352), excludes code
-and host/firmware. No lookahead buffering; physical timing not measured.
-No firmware installer. Do not flash LLFX as firmware.
+Attack and release values are exponential envelope time constants; 2–1500 ms
+attack, 20–2000 ms release. Sensitivity adjusts gate threshold, velvet attenuates
+pick transients, balance weights even/odd components, legato prevents
+articulation retrigger; retrigger OFF-legato acts on the entire input (not
+individual strings). Sustain is input-following support, not a held oscillator.
+It cannot generate a note after the guitar has fully stopped. Existing raw
+attack/release mapping changed; older VST controls migrate, not old sound.
 
-VST JSON DreamSynth-4 uses 18 values including mode; bowed_bridge.py maps
-each mode to its native module plus chorus and reverb using exact LLFX template
-records. It doesn't create native whole-chain scenes or OTA files.
-Old DreamBowed-3 records import with mode BOWED; old DreamSynth-2 and Glassynth-1
-load into Harmonic Synth. Native template fixtures aren't physical device exports.
+Delay is independently switchable, with mix/time 40–650 ms/feedback, stereo
+wet taps from a bandwidth-limited quarter-rate delay line. No added latency in
+the direct path. Native chain at 48 kHz: BOWED PAD or HARMONIC SYNTH → BOW CHORUS
+→ BOW DELAY → BOW REVERB. Four active modules of five available. State totals
+36572 bytes bowed or 36188 bytes harmonic, excludes code and firmware. Actual
+SRAM/CPU admission and analog loopback latency unmeasured.
 
-CI builds native LLFX plus Windows/macOS VST3. VST3 packaging now runs an
-unpacked-binary host scan, instantiation, editor creation, audio processing,
-mono/stereo routing, FX controls and state round trip before publishing.
-Host tone tests measure distinct harmonic spectra and long reverb tails.
-Physical BlackBox admission/CPU, hardware latency, REAPER-specific behavior
-and musical acceptance remain to be verified. No user recordings in repo.
+VST JSON DreamSynth-5 has 27 values. Existing VST formats DreamBowed-3 and
+DreamSynth-4 migrate controls with delay off and new defaults. Transfer uses
+bowed_bridge.py and four matching native micro-record templates; 14 synth
+controls, four each chorus/delay/reverb. The updated synth native schema
+requires newly exported templates, old 9-control micro presets are rejected
+rather than silently misinterpreted. Converter does not flash, save scenes,
+or install firmware. The original DREAM SYNTH module is unchanged.
+
+Host tests: harmonic analysis, envelope timing/retrigger, quiet sensitivity,
+balance endpoints, velvet, delay echo/BYPASS, 8/16-sample native PCM parity,
+four sample rates up to 192k with random parameter changes and ASan/UBSan,
+preset round-trip, actual extracted VST3 host load/editor/processing/state.
+Hardware acceptance and subjective tone remain open. No user audio in repo.

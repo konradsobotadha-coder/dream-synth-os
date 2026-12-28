@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "llfx.h"
 #include "bowed-harmonic-core.h"
-typedef struct {GlassState l,r;} State;
-_Static_assert(sizeof(State)==264,"state_bytes");
+typedef struct {HarmonicState l,r;} State;
+_Static_assert(sizeof(State)==440,"state_bytes");
 void llfx_process(void*memory,const uint8_t*p,int32_t*pcm,unsigned frames){
     State*s=memory;
     for(unsigned i=0;i<frames;i++){

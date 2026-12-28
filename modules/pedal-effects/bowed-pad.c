@@ -2,7 +2,7 @@
 #include "llfx.h"
 #include "bowed-core.h"
 typedef struct { BowState l,r; } State;
-_Static_assert(sizeof(State)==648,"state_bytes");
+_Static_assert(sizeof(State)==824,"state_bytes");
 void llfx_process(void *memory,const uint8_t*p,int32_t*pcm,unsigned frames){
     State*s=memory;
     for(unsigned i=0;i<frames;i++){

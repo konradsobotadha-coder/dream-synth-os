@@ -1,10 +1,10 @@
 {
   "id": "0x42575044",
-  "version": 2,
+  "version": 3,
   "name": "BOWED PAD",
   "category": "PIT",
   "abi_minor": 4,
-  "state_bytes": 648,
+  "state_bytes": 824,
   "latency_frames": 0,
   "sample_rate": 48000,
   "parameters": [
@@ -79,6 +79,46 @@
       "step": 1,
       "bits": 8,
       "default": 63
+    },
+    {
+      "name": "SENSITIVITY",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "VELVET",
+      "min": 0,
+      "max": 100,
+      "default": 70,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "BALANCE",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "LEGATO",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "SUSTAIN",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "step": 1,
+      "bits": 8
     }
   ],
   "micro_presets": [
@@ -93,7 +133,12 @@
         73,
         82,
         72,
-        63
+        63,
+        50,
+        70,
+        50,
+        1,
+        50
       ]
     },
     {
@@ -107,7 +152,31 @@
         21,
         52,
         84,
-        34
+        34,
+        54,
+        30,
+        50,
+        1,
+        50
+      ]
+    },
+    {
+      "name": "BOWED SWELL PAD",
+      "values": [
+        100,
+        73,
+        65,
+        38,
+        32,
+        93,
+        95,
+        81,
+        54,
+        70,
+        95,
+        55,
+        1,
+        65
       ]
     }
   ],

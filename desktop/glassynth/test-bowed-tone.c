@@ -10,10 +10,10 @@ int main(void){
     const double w=6.283185307179586*110./48000.;
     double hratio[BP_PROGRAMS];
     for(int p=0;p<BP_PROGRAMS;p++){
-        BowState b={0};GlassState h={0};double s1=0,c1=0,s2=0,c2=0,peak=0;
+        BowState b={0};HarmonicState h={0};uint8_t synth[SX_COUNT];bp_synth_values(bp_presets[p],synth);double s1=0,c1=0,s2=0,c2=0,peak=0;
         for(int i=0;i<144000;i++){
             float x=.08f*sinf((float)(w*i));
-            float y=bp_presets[p][BP_MODE]?hs_sample(&h,x,bp_presets[p],48000):bow_sample(&b,x,bp_presets[p],48000);
+            float y=bp_presets[p][BP_MODE]?hs_sample(&h,x,synth,48000):bow_sample(&b,x,synth,48000);
             CHECK(isfinite(y)&&fabsf(y)<1.f);peak=fmax(peak,fabs(y));
             if(i>=96000){s1+=y*sin(w*i);c1+=y*cos(w*i);s2+=y*sin(2*w*i);c2+=y*cos(2*w*i);}
         }
@@ -31,6 +31,6 @@ int main(void){
     }
     printf("reverb: 3–4 sec after input stop relative to first sec %.1f dB\n",10*log10(late/early));
     CHECK(late>1.e-7&&late/early>1.e-6);
-    puts("PASS distinct synthesis harmonics, four presets, extended tail.");
+    puts("PASS distinct synthesis harmonics, five presets, extended tail.");
     return 0;
 }
