@@ -44,7 +44,13 @@ int main(int argc,char** argv){
         juce::OwnedArray<juce::PluginDescription> desc;
 #if defined(DREAM_TEST_AU)
         manager.addFormat(std::make_unique<juce::AudioUnitPluginFormat>());
-        manager.getFormat(0)->findAllTypesForFile(desc,juce::String::fromUTF8(argv[1]));
+        // Use the registry's actual identifier spelling; match the three FourCCs
+        // rather than assuming a category prefix returned by CoreAudio/JUCE.
+        const auto requested=juce::String::fromUTF8(argv[1]).fromLastOccurrenceOf("/",false,false);
+        for(const auto& id:manager.getFormat(0)->searchPathsForPlugins(juce::FileSearchPath{},false,false)){
+            if(id.fromLastOccurrenceOf("/",false,false)==requested)
+                manager.getFormat(0)->findAllTypesForFile(desc,id);
+        }
 #else
         manager.addFormat(std::make_unique<juce::VST3PluginFormat>());
         manager.getFormat(0)->findAllTypesForFile(desc,juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[1])).getFullPathName());
