@@ -10,7 +10,7 @@ Dream Synth OS is being developed as an independent firmware and software ecosys
 
 ## Status and downloads
 
-- [GitHub Actions](https://github.com/konradsobotadha-coder/dream-synth-os/actions) — build status and downloadable VST3 artifacts (Windows x64 and macOS Universal, when successful).
+- [GitHub Actions](https://github.com/konradsobotadha-coder/dream-synth-os/actions) — build status and downloadable VST3 artifacts (Windows x64 and native macOS Apple Silicon (arm64), when successful; Intel Mac builds are no longer targeted).
 - [VST3 build and usage instructions](desktop/glassynth/README-VST3.md).
 - [COMPUTE integration instructions](desktop/glassynth/README.md).
 - The Windows alpha 0.3 CI build succeeded. For the newer Vintage Digital alpha, see the [0.4.3 development branch](https://github.com/konradsobotadha-coder/dream-synth-os/tree/vintage-alpha-0.4.3). The standalone installer and physical pedal qualification are still outstanding. Do not treat CI artifacts as a signed production release.
