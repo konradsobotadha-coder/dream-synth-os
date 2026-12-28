@@ -1,12 +1,29 @@
 # Dream Synth OS
 
-Experimental, guitar-driven audio synthesizer for VST3 (macOS and Windows) and an LLFX overlay for M-VAVE BlackBox running [COMPUTE](https://github.com/alexknip-volgastimme/compute-blackbox).
+Open-source, guitar-driven audio synthesizer for **VST3 (macOS and Windows)** and an experimental LLFX overlay for M-VAVE BlackBox running [COMPUTE](https://github.com/alexknip-volgastimme/compute-blackbox).
 
-**Alpha 0.3 — desktop; LLFX engine 0.2.** This is original DSP based on waveshaping, envelope and dynamic filtering, without MIDI tracking. The three factory presets are starting points, not verified recreations of recorded sounds.
+**Desktop alpha 0.3 / LLFX engine 0.2.** Mono/stereo audio effect, no MIDI tracking or independent oscillators. The original shared DSP uses harmonic waveshaping, envelope response and dynamic filtering. Three factory presets are starting points, not verified reproductions of recorded sounds.
 
-## Build
-[Windows and macOS instructions](desktop/glassynth/README-VST3.md). [GitHub Actions](../../actions) builds desktop plugins and checks the panel model. The same DSP source is shared by the desktop and LLFX adapter. The native pedal build requires the separate COMPUTE repository and its pinned toolchain; [integration instructions](desktop/glassynth/README.md).
+## Status and downloads
 
-The firmware is not a ready-to-flash image. Do not install unverified firmware. Chorus, delay and reverb are not implemented in the desktop alpha.
+- [GitHub Actions](https://github.com/konradsobotadha-coder/dream-synth-os/actions) — build status and downloadable VST3 artifacts (Windows x64 and macOS Universal, when successful).
+- [VST3 build and usage instructions](desktop/glassynth/README-VST3.md).
+- [COMPUTE integration instructions](desktop/glassynth/README.md).
+- The Windows alpha 0.3 CI build succeeded. Native DAW testing and physical pedal qualification are still outstanding. Do not treat CI artifacts as a signed production release.
 
-License: GPL-3.0-only. COMPUTE SDK header retained under its upstream license. No recordings or third-party music are distributed here.
+## Contribute
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md), our [project conduct guidelines](CODE_OF_CONDUCT.md) and [security reporting instructions](SECURITY.md). We welcome bug reports, reproducible tests, UI improvements, guitar-specific DSP research, and BlackBox hardware compatibility work. Please do not upload commercial recordings or any audio you are not authorized to redistribute.
+
+## Architecture
+
+- `modules/pedal-effects/glassynth-core.h`: shared DSP
+- `modules/pedal-effects/glassynth.c`: native LLFX adapter
+- `desktop/glassynth/`: JUCE VST3, panel model, tests and preset bridge
+- `.github/workflows/`: automated builds
+
+The native pedal build requires the separate COMPUTE repository and its pinned toolchain. This repository does **not** contain a ready-to-flash firmware image. Chorus, delay and reverb are not implemented in the desktop alpha.
+
+## License and credits
+
+The Dream Synth OS source is licensed under [GPL-3.0-only](LICENSE). You may use, study, modify and redistribute it in accordance with the license, including its source obligations for redistribution. See [NOTICE.md](NOTICE.md) for upstream dependencies and scope. No recordings or third-party music are distributed here. This independent project is not an official product of COMPUTE, Roland or M-VAVE.
