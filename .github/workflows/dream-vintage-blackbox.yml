@@ -1,0 +1,51 @@
+name: Dream Synth Vintage BlackBox candidate
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'dream-panel/**'
+      - '.github/workflows/dream-vintage-blackbox.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: alexknip-volgastimme/compute-blackbox
+          ref: 23885f19286eef30035b66c9f0d6328b8d5dde8d
+          path: compute
+      - name: Meter tests and exact source overlay
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror dream-panel/test-vintage-meter.c -o /tmp/test-meter
+          /tmp/test-meter
+          python3 dream-panel/apply-vintage.py compute
+          cd compute
+          git diff --check
+          git -c user.name="Dream Synth build" -c user.email="build@example.invalid" add firmware
+          git -c user.name="Dream Synth build" -c user.email="build@example.invalid" commit -m "Dream Synth Vintage LCD candidate"
+      - name: Toolchain
+        working-directory: compute
+        run: |
+          JIELI_DEST="$RUNNER_TEMP/jieli" sh tools/setup-toolchain.sh
+          echo "JIELI_TOOLCHAIN=$RUNNER_TEMP/jieli/toolchain" >> "$GITHUB_ENV"
+      - name: Link both board profiles and verify package structure
+        working-directory: compute
+        run: |
+          sh tools/build.sh m12-pair
+          python3 tests/package.py build/m12-unified
+          python3 tests/package.py build/m12-modern
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dream-Vintage-BlackBox-0.4.3-engineering-only
+          # Never publish flashable images until hardware and stock migration are validated.
+          path: |
+            compute/build/m12-unified/compute.map
+            compute/build/m12-unified/app-sections.txt
+            compute/build/m12-unified/manifest.json
+            compute/build/m12-modern/app-sections.txt
+            compute/build/m12-modern/manifest.json
+          if-no-files-found: error

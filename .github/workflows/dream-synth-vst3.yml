@@ -37,21 +37,21 @@ jobs:
           lipo -verify_arch arm64 x86_64 "$bundle/Contents/MacOS/Dream Synth"
           codesign --force --deep --sign - "$bundle"
           codesign --verify --deep --strict "$bundle"
-          ditto -c -k --keepParent "$bundle" Dream-Synth-0.4.2-macOS-universal.vst3.zip
+          ditto -c -k --keepParent "$bundle" Dream-Synth-0.4.3-macOS-universal.vst3.zip
           mkdir -p package-test
-          ditto -x -k Dream-Synth-0.4.2-macOS-universal.vst3.zip package-test
+          ditto -x -k Dream-Synth-0.4.3-macOS-universal.vst3.zip package-test
           build/dream_vst3_smoke "$PWD/package-test/Dream Synth.vst3"
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $bundle = "build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3"
           if (!(Test-Path "$bundle/Contents/x86_64-win/Dream Synth.vst3" -PathType Leaf)) { throw "Missing VST3 binary" }
-          Compress-Archive -LiteralPath $bundle -DestinationPath Dream-Synth-0.4.2-Windows-x64.vst3.zip
-          Expand-Archive -LiteralPath Dream-Synth-0.4.2-Windows-x64.vst3.zip -DestinationPath package-test
+          Compress-Archive -LiteralPath $bundle -DestinationPath Dream-Synth-0.4.3-Windows-x64.vst3.zip
+          Expand-Archive -LiteralPath Dream-Synth-0.4.3-Windows-x64.vst3.zip -DestinationPath package-test
           & build/Release/dream_vst3_smoke.exe "$PWD/package-test/Dream Synth.vst3"
           if ($LASTEXITCODE -ne 0) { throw "Packaged VST3 host smoke failed" }
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Synth-0.4.2-VST3-${{ matrix.os }}
+          name: Dream-Synth-0.4.3-VST3-${{ matrix.os }}
           path: Dream-Synth-*.vst3.zip
           if-no-files-found: error

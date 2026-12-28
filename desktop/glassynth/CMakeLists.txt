@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DreamSynthOS VERSION 0.4.2 LANGUAGES C CXX)
+project(DreamSynthOS VERSION 0.4.3 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(CTest)
@@ -24,12 +24,15 @@ juce_add_plugin(Glassynth COMPANY_NAME "Dream Synth OS"
   FORMATS VST3 PRODUCT_NAME "Dream Synth"
   IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE
   COPY_PLUGIN_AFTER_BUILD FALSE VST3_CATEGORIES Fx)
-target_sources(Glassynth PRIVATE Plugin.cpp PanelModel.h)
+juce_add_binary_data(DreamVintageFont SOURCES fonts/dream_lcd.ttf)
+target_sources(Glassynth PRIVATE Plugin.cpp PanelModel.h VintagePanel.h)
 target_compile_definitions(Glassynth PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(Glassynth PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+target_link_libraries(Glassynth PRIVATE DreamVintageFont juce::juce_audio_utils juce::juce_recommended_config_flags)
 if(BUILD_TESTING)
   add_executable(dream_panel_test test-panel.cpp)
   add_test(NAME dream-panel COMMAND dream_panel_test)
+  add_executable(dream_vintage_test test-vintage.cpp)
+  add_test(NAME dream-vintage COMMAND dream_vintage_test)
   # Load the real packaged VST3 through JUCE's host API; no linked DSP shortcuts.
   add_executable(dream_vst3_smoke test-vst3-load.cpp)
   target_compile_definitions(dream_vst3_smoke PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)

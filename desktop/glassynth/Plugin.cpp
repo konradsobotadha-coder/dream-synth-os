@@ -15,6 +15,8 @@ static const char* const bp_ids[BP_COUNT]={"mix","drive","octave","tone","sweep"
 static int bp_max(int i){return i==BP_CH_ON||i==BP_RV_ON||i==BP_MODE||i==BP_DL_ON||i==BP_LEGATO?1:100;}
 #include <atomic>
 #include "PanelModel.h"
+#include "VintagePanel.h"
+#include "BinaryData.h"
 
 class GlassProcessor : public juce::AudioProcessor {
 public:
@@ -22,7 +24,7 @@ public:
         for(int i=0;i<BP_COUNT;i++) { auto* v=new juce::AudioParameterInt(juce::ParameterID(bp_ids[i],1),bp_names[i],0,bp_max(i),bp_presets[0][i]); addParameter(v); params[i]=v; }
     }
     const juce::String getName() const override { return "Dream Synth"; }
-    void prepareToPlay(double sr,int) override { rate=(float)(std::isfinite(sr)&&sr>=8000.0?sr:48000.0); state={}; harmonic={}; lastMode=-1; chorus={}; delay={}; reverb={}; setLatencySamples(0); }
+    void prepareToPlay(double sr,int) override { rate=(float)(std::isfinite(sr)&&sr>=8000.0?sr:48000.0); state={}; harmonic={}; lastMode=-1; chorus={}; delay={}; reverb={}; setLatencySamples(0); inputPeak.store(0); outputPeak.store(0); }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();
@@ -39,19 +41,25 @@ public:
         if(b.getNumChannels()==0||in<1||out<1)return;
         auto* left=b.getWritePointer(0);
         auto* right=b.getNumChannels()>1?b.getWritePointer(1):nullptr;
+        float inPeak=0.f,outPeak=0.f;
         for(int n=0;n<b.getNumSamples();n++){
             // Read only connected inputs. A mono guitar feeding a stereo output
             // must excite both channels, not read an uninitialised output buffer.
             const float x=std::isfinite(left[n])?left[n]:0.f;
             const float y=(in>1&&right)?(std::isfinite(right[n])?right[n]:0.f):x;
+            inPeak=std::max(inPeak,std::max(std::abs(x),std::abs(y)));
             float l=values[BP_MODE]==BP_HARMONIC?hs_sample(&harmonic[0],x,synth,rate):bow_sample(&state[0],x,synth,rate);
             float r=in>1?(values[BP_MODE]==BP_HARMONIC?hs_sample(&harmonic[1],y,synth,rate):bow_sample(&state[1],y,synth,rate)):l;
             bow_chorus(&chorus,&l,&r,values+BP_CH_ON,rate);
             bow_delay(&delay,&l,&r,values+BP_DL_ON,rate);
             bow_reverb(&reverb,&l,&r,values+BP_RV_ON,rate);
             left[n]=out>1?l:(l+r)*.5f;if(right)right[n]=out>1?r:0.f;
+            outPeak=std::max(outPeak,out>1?std::max(std::abs(l),std::abs(r)):std::abs(left[n]));
         }
+        publishPeak(inputPeak,inPeak);publishPeak(outputPeak,outPeak);
     }
+    float takeInputPeak(){return inputPeak.exchange(0.f,std::memory_order_relaxed);}
+    float takeOutputPeak(){return outputPeak.exchange(0.f,std::memory_order_relaxed);}
     bool acceptsMidi() const override {return false;}
     bool producesMidi() const override {return false;}
     bool isMidiEffect() const override {return false;}
@@ -104,13 +112,23 @@ public:
     bool hasEditor() const override {return true;}
     juce::AudioProcessorEditor* createEditor() override;
 private:
+    // Only the audio thread publishes, only the GUI consumes. No allocation or mutex.
+    static_assert(std::atomic<float>::is_always_lock_free,"Meter atomics must be lock free");
+    static void publishPeak(std::atomic<float>& peak,float value){
+        auto old=peak.load(std::memory_order_relaxed);
+        // Bounded retry: if the GUI cleared the accumulator, publish to that new window.
+        if(value>old && !peak.compare_exchange_strong(old,value,std::memory_order_relaxed) && value>old)
+            peak.compare_exchange_strong(old,value,std::memory_order_relaxed);
+    }
+    std::atomic<float> inputPeak{0.f},outputPeak{0.f};
     std::array<BowState,2> state{}; std::array<HarmonicState,2> harmonic{}; BowChorus chorus{}; BowDelay delay{}; BowReverb reverb{}; std::array<juce::AudioParameterInt*,BP_COUNT> params{}; float rate=48000.f; int lastMode=-1; std::atomic<int> program{0};
 };
 
 namespace {
-const auto black=juce::Colour(0xff080d15), lcd=juce::Colour(0xff050b13), body=juce::Colour(0xff1a212b),
-           blue=juce::Colour(0xff57a9ff), ice=juce::Colour(0xffa6d7ff), muted=juce::Colour(0xffa1b3c9),
-           edge=juce::Colour(0xff293a50), white=juce::Colour(0xfff0f6ff);
+const auto black=juce::Colour(0xff15171a),lcd=juce::Colour(vintage::lcd),body=juce::Colour(vintage::graphite),
+           blue=juce::Colour(vintage::amber),ice=juce::Colour(0xffd5aa64),muted=juce::Colour(0xffa5aa9d),
+           edge=juce::Colour(0xff555951),white=juce::Colour(0xffe5e3d9),ink=juce::Colour(vintage::ink),
+           lcdTrack=juce::Colour(vintage::track);
 class HardwareLook final : public juce::LookAndFeel_V4 {
 public:
     HardwareLook(){
@@ -119,13 +137,13 @@ public:
         setColour(juce::Slider::thumbColourId,ice);
         setColour(juce::Slider::trackColourId,blue);
         setColour(juce::Slider::backgroundColourId,edge);
-        setColour(juce::Slider::textBoxTextColourId,white);
+        setColour(juce::Slider::textBoxTextColourId,ink);
         setColour(juce::Slider::textBoxBackgroundColourId,lcd);
         setColour(juce::Slider::textBoxOutlineColourId,edge);
-        setColour(juce::TextButton::buttonColourId,juce::Colour(0xff222e3d));
-        setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xff1766b5));
+        setColour(juce::TextButton::buttonColourId,juce::Colour(0xff383c3b));
+        setColour(juce::TextButton::buttonOnColourId,juce::Colour(vintage::key));
         setColour(juce::TextButton::textColourOffId,white);
-        setColour(juce::TextButton::textColourOnId,white);
+        setColour(juce::TextButton::textColourOnId,ink);
         setColour(juce::Label::textColourId,white);
     }
     void drawRotarySlider(juce::Graphics& g,int x,int y,int w,int h,float pos,float start,float end,juce::Slider& slider) override {
@@ -165,6 +183,7 @@ public:
             b.onClick=[this,i]{selectRow(i);};addChildComponent(b);
             s.setSliderStyle(juce::Slider::LinearHorizontal);
             s.setTextBoxStyle(juce::Slider::TextBoxRight,true,70,25);s.setRange(0,100,1);
+            s.setColour(juce::Slider::trackColourId,ink);s.setColour(juce::Slider::backgroundColourId,lcdTrack);s.setColour(juce::Slider::thumbColourId,ink);
             s.onDragStart=[this,i]{beginRowGesture(i);};
             s.onDragEnd=[this,i]{finishGesture(rowGesture[i]);};
             s.onValueChange=[this,i]{const int param=rowIndex(i);if(param>=0)editParam(param,(int)rowSliders[i].getValue(),rowGesture[i]);};
@@ -205,35 +224,36 @@ public:
         g.setColour(body);g.fillRoundedRectangle(8.f,8.f,744.f,532.f,18.f);
         g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,744.f,532.f,18.f,1.f);
         write(g,"DREAM SYNTH OS",24,24,370,30,25.f,white,true);
-        write(g,"VST3  /  ALPHA 0.4.2",510,24,221,30,13.f,muted,false,juce::Justification::centredRight);
+        write(g,"VST3  /  ALPHA 0.4.3",510,24,221,30,13.f,muted,false,juce::Justification::centredRight);
         g.setColour(black);g.fillRoundedRectangle(139.f,65.f,482.f,300.f,10.f);
         g.setColour(lcd);g.fillRoundedRectangle(146.f,72.f,468.f,286.f,7.f);
         g.setColour(edge);g.drawRoundedRectangle(146.f,72.f,468.f,286.f,7.f,1.f);
         const auto active=processor.getCurrentProgram();
         const auto code=juce::String("P0")+juce::String(active+1)+(processor.factoryUnchanged()?"":" *");
-        write(g,juce::String(panel::titles[model.page]),164,87,253,23,17.f,ice,true);
-        write(g,code,486,87,110,23,15.f,muted,false,juce::Justification::centredRight);
-        g.setColour(edge);g.drawHorizontalLine(119,163.f,597.f);g.drawHorizontalLine(319,163.f,597.f);
+        write(g,juce::String(panel::titles[model.page]),164,87,253,23,17.f,ink,true);
+        write(g,code,486,87,110,23,15.f,ink,false,juce::Justification::centredRight);
+        g.setColour(ink.withAlpha(.65f));g.drawHorizontalLine(119,163.f,597.f);g.drawHorizontalLine(319,163.f,597.f);
         if(model.page==panel::Home){
-            write(g,processor.parameter(BP_MODE).get()==BP_HARMONIC?"HARMONIC SYNTH":"BOWED STRINGS",164,134,432,22,12.f,muted,true);
-            write(g,juce::String(programNames[active]).toUpperCase(),164,157,432,40,28.f,white,true);
+            write(g,processor.parameter(BP_MODE).get()==BP_HARMONIC?"HARMONIC SYNTH":"BOWED STRINGS",164,125,432,22,12.f,ink,true);
+            write(g,juce::String(programNames[active]).toUpperCase(),164,146,432,40,28.f,ink,true);
             const char* blocks[]={"SYN","MOD","DLY","REV"};
             for(int i=0;i<4;i++){
                 const int x=164+i*111;
                 const bool enabled=i==0||(i==1&&processor.parameter(BP_CH_ON).get())||(i==2&&processor.parameter(BP_DL_ON).get())||(i==3&&processor.parameter(BP_RV_ON).get());
-                g.setColour(enabled?juce::Colour(0xff1766b5):juce::Colour(0xff162231));
-                g.fillRoundedRectangle((float)x,215.f,101.f,57.f,5.f);
-                write(g,blocks[i],x,220,101,22,15.f,enabled?white:muted,true,juce::Justification::centred);
-                write(g,enabled?"ON":"OFF",x,241,101,23,12.f,enabled?white:muted,false,juce::Justification::centred);
+                g.setColour(enabled?ink:lcdTrack);
+                g.fillRoundedRectangle((float)x,192.f,101.f,43.f,5.f);
+                write(g,blocks[i],x,193,101,22,15.f,enabled?lcd:ink,true,juce::Justification::centred);
+                write(g,enabled?"ON":"OFF",x,213,101,20,12.f,enabled?lcd:ink,false,juce::Justification::centred);
             }
-            write(g,juce::String("SELECT: ")+programNames[model.pending],164,280,432,26,15.f,ice);
-            write(g,"PARA: SELECT  /  PUSH: LOAD",164,327,432,21,12.f,ice);
+            meter(g,"IN",heldInput,246);meter(g,"OUT",heldOutput,270);
+            write(g,juce::String("SELECT: ")+programNames[model.pending],164,295,432,20,15.f,ink);
+            write(g,"PARA: SELECT  /  PUSH: LOAD",164,327,432,21,12.f,ink);
         } else if(!model.canEdit()){
-            write(g,"NOT INSTALLED IN ALPHA",164,166,432,42,24.f,white,true);
-            write(g,"Use your external pedal or DAW effect.",164,211,432,31,16.f,muted);
-            write(g,"NO DSP IN THIS BLOCK",164,327,432,21,12.f,ice);
+            write(g,"NOT INSTALLED IN ALPHA",164,166,432,42,24.f,ink,true);
+            write(g,"Use your external pedal or DAW effect.",164,211,432,31,16.f,ink);
+            write(g,"NO DSP IN THIS BLOCK",164,327,432,21,12.f,ink);
         } else {
-            write(g,model.editing?"PARA: VALUE  /  PUSH: OK":"PARA: SELECT  /  PUSH: EDIT",164,327,432,21,12.f,ice);
+            write(g,model.editing?"PARA: VALUE  /  PUSH: OK":"PARA: SELECT  /  PUSH: EDIT",164,327,432,21,12.f,ink);
         }
         write(g,"MASTER",24,235,104,23,14.f,muted,true,juce::Justification::centred);
         write(g,juce::String(processor.parameter(GS_LEVEL).get())+"%",24,258,104,24,20.f,white,true,juce::Justification::centred);
@@ -253,8 +273,21 @@ public:
     }
 private:
     void write(juce::Graphics& g,const juce::String& text,int x,int y,int w,int h,float size,juce::Colour colour,bool bold=false,juce::Justification j=juce::Justification::centredLeft){
-        g.setColour(colour);g.setFont(juce::FontOptions(size,bold?juce::Font::bold:juce::Font::plain));g.drawFittedText(text,x,y,w,h,j,1);
+        g.setColour(colour);
+        if((colour==ink||colour==lcd)&&lcdFace!=nullptr)
+            g.setFont(juce::FontOptions(lcdFace).withHeight(size));
+        else g.setFont(juce::FontOptions(size,bold?juce::Font::bold:juce::Font::plain));
+        g.drawFittedText(text,x,y,w,h,j,1);
     }
+    void meter(juce::Graphics& g,const char* label,float peak,int y){
+        write(g,label,164,y,34,15,12.f,ink,true);
+        const int n=vintage::segments(peak);
+        for(int i=0;i<16;++i){
+            g.setColour(i<n?(i==15?juce::Colour(0xff995724):ink):lcdTrack);
+            g.fillRect(204+i*24,y+3,21,10);
+        }
+    }
+    float heldInput=0.f,heldOutput=0.f;
     int rowIndex(int row) const {return row>=0&&row<panel::counts[model.page]?panel::rows[model.page][row]:-1;}
     void setupDial(juce::Slider& s,const char* name){
         s.setName(name);s.setTooltip(name);s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
@@ -299,6 +332,8 @@ private:
             rowButtons[i].setVisible(visible);rowSliders[i].setVisible(visible);
             if(!visible)continue;
             rowButtons[i].setButtonText(panel::parameterLabels[param]);
+            rowButtons[i].setColour(juce::TextButton::buttonColourId,lcdTrack);
+            rowButtons[i].setColour(juce::TextButton::textColourOffId,ink);
             rowButtons[i].setToggleState(model.cursor==i,juce::dontSendNotification);
             if(!rowSliders[i].isMouseButtonDown()){
                 if(rowSliders[i].getMaximum()!=bp_max(param))rowSliders[i].setRange(0,bp_max(param),1);
@@ -316,6 +351,8 @@ private:
         }
     }
     void timerCallback() override {
+        heldInput=vintage::decay(heldInput,processor.takeInputPeak());
+        heldOutput=vintage::decay(heldOutput,processor.takeOutputPeak());
         if(!master.isMouseButtonDown())master.setValue(processor.parameter(GS_LEVEL).get(),juce::dontSendNotification);
         if(model.editing&&model.canEdit()&&!para.isMouseButtonDown())para.setValue(processor.parameter(model.parameter()).get(),juce::dontSendNotification);
         refreshRows();repaint();
@@ -331,6 +368,7 @@ private:
         });
     }
     GlassProcessor& processor;HardwareLook skin;panel::Model model;
+    juce::Typeface::Ptr lcdFace=juce::Typeface::createSystemTypefaceFor(BinaryData::dream_lcd_ttf,BinaryData::dream_lcd_ttfSize);
     std::array<juce::TextButton,panel::pageCount> tabs;
     std::array<juce::TextButton,4> rowButtons;
     std::array<juce::Slider,4> rowSliders;
