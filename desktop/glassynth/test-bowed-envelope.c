@@ -72,6 +72,39 @@ int main(void){
     printf("delay repeat energy %g (pre-repeat %g)\n",late,early);CHECK(late>.01&&early<.0001);
     // Factory swell is fully wet synthesis without any spatial effects.
     CHECK(bp_presets[4][GS_MIX]==100&&bp_presets[4][BP_MODE]==BP_BOWED&&bp_presets[4][BP_CH_ON]==0&&bp_presets[4][BP_DL_ON]==0&&bp_presets[4][BP_RV_ON]==0);
+    // Long attack regression: all factory timbres, both legato settings,
+    // a low F#0 fundamental, repeated pick noise and a sustained note.
+    for(unsigned preset=0;preset<BP_PROGRAMS;preset++)for(unsigned legato=0;legato<2;legato++){
+        BowState bowed={0};HarmonicState harmonic={0};
+        bp_synth_values(bp_presets[preset],p);
+        p[GS_ATTACK]=100;p[GS_MIX]=100;p[SX_LEGATO]=legato;
+        double early=0,steady=0;float maxJump=0,previous=0;
+        for(unsigned n=0;n<48000*5;n++){
+            float x=n<48000*4?.08f*sinf(n*(6.2831853f*23.125f/48000.f)):0.f;
+            if(n<240)x+=.35f*(n%2?1.f:-1.f)*(1.f-n/240.f);
+            float y=bp_presets[preset][BP_MODE]?hs_sample(&harmonic,x,p,48000):bow_sample(&bowed,x,p,48000);
+            CHECK(isfinite(y));
+            if(n<4800)early+=y*y;
+            if(n>=48000*3&&n<48000*3+4800)steady+=y*y;
+            if(n>=48000&&n<48000*4)maxJump=fmaxf(maxJump,fabsf(y-previous));
+            previous=y;
+        }
+        unsigned retriggers=bp_presets[preset][BP_MODE]?harmonic.envelope.retriggerCount:bowed.envelope.retriggerCount;
+        printf("slow attack preset %u legato %u first 100ms/steady %.1f dB, retriggers %u, peak delta %.4f\n",preset,legato,10*log10((early+1.e-20)/(steady+1.e-20)),retriggers,maxJump);
+        CHECK(steady>1.e-5&&early<steady*.001&&retriggers==0&&maxJump<.04f);
+    }
+    // The delay must reject near-Nyquist content before the quarter-rate line.
+    static BowDelay highDelay,midDelay;double highEnergy=0,midEnergy=0;
+    uint8_t testDelay[]={1,100,50,0};
+    for(unsigned n=0;n<48000;n++){
+        float l=n<4800?.1f*sinf(n*(6.2831853f*9000.f/48000.f)):0.f,r=l;
+        float m=n<4800?.1f*sinf(n*(6.2831853f*440.f/48000.f)):0.f,q=m;
+        bow_delay(&highDelay,&l,&r,testDelay,48000);
+        bow_delay(&midDelay,&m,&q,testDelay,48000);
+        if(n>11000&&n<23000){highEnergy+=l*l+r*r;midEnergy+=m*m+q*q;}
+    }
+    printf("delay 9kHz vs 440Hz return: %.1f dB\n",10*log10(highEnergy/midEnergy));
+    CHECK(midEnergy>.01&&highEnergy<midEnergy*.01);
     puts("PASS attack, release ranges, sensitivity, velvet, legato, even/odd balance, delay and swell factory preset");
     return 0;
 }

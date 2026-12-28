@@ -40,7 +40,7 @@ jobs:
           python3 tests/package.py build/m12-modern
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Vintage-BlackBox-0.4.3-engineering-only
+          name: Dream-Vintage-BlackBox-0.4.4-engineering-only
           # Never publish flashable images until hardware and stock migration are validated.
           path: |
             compute/build/m12-unified/compute.map

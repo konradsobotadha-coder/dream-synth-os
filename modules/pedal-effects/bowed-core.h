@@ -36,16 +36,16 @@ GS_INLINE void bow_control(BowState *s,const uint8_t *raw,float sr) {
     if(!s->initialized){
         // Explicit constants avoid compiler-generated lookup tables/relocations
         // in the native LLFX text-only ABI.
-        bow_coeff(55.f,sr,1.35f,&s->g[0],&s->a1[0],&s->a2[0],&s->a3[0]);
+        bow_coeff(42.f,sr,1.35f,&s->g[0],&s->a1[0],&s->a2[0],&s->a3[0]);
         bow_coeff(110.f,sr,1.35f,&s->g[1],&s->a1[1],&s->a2[1],&s->a3[1]);
         bow_coeff(220.f,sr,1.35f,&s->g[2],&s->a1[2],&s->a2[2],&s->a3[2]);
         bow_coeff(440.f,sr,1.35f,&s->g[3],&s->a1[3],&s->a2[3],&s->a3[3]);
         bow_coeff(880.f,sr,1.35f,&s->g[4],&s->a1[4],&s->a2[4],&s->a3[4]);
         bow_coeff(1760.f,sr,1.35f,&s->g[5],&s->a1[5],&s->a2[5],&s->a3[5]);
         s->dcA=gs_coeff(13.f,sr);s->sideA=gs_coeff(17.f,sr);
-        s->fastA=gs_ms(2.f,sr);s->slowA=gs_ms(45.f,sr);
+        s->fastA=gs_ms(12.f,sr);s->slowA=gs_ms(65.f,sr);
         s->gateOpenA=gs_ms(2.f,sr);s->gateCloseA=gs_ms(80.f,sr);
-        s->holdA=gs_ms(22.f,sr);
+        s->holdA=gs_ms(45.f,sr);
     }
     sx_control(&s->envelope,raw,sr,p[GS_ATTACK],p[GS_RELEASE]);
     s->riseA=s->envelope.attack;
@@ -53,7 +53,7 @@ GS_INLINE void bow_control(BowState *s,const uint8_t *raw,float sr) {
     // Touch moves the low-pass cutoff; the lower end remains intact for Bass VI.
     float cutoff=420.f+3100.f*p[GS_TONE]*p[GS_TONE]+2600.f*p[GS_SWEEP]*gs_clip(s->slow*8.f,0.f,1.f);
     float g;
-    bow_coeff(cutoff,sr,.67f+1.6f*p[GS_RESONANCE]*p[GS_RESONANCE],&g,&s->c1,&s->c2,&s->c3);
+    bow_coeff(cutoff,sr,.67f+1.15f*p[GS_RESONANCE]*p[GS_RESONANCE],&g,&s->c1,&s->c2,&s->c3);
     s->initialized=1;
 }
 GS_INLINE void bow_band(BowState*s,unsigned b,float h,float weight,float ow,float*f,float*oct){
@@ -68,7 +68,7 @@ GS_INLINE void bow_band(BowState*s,unsigned b,float h,float weight,float ow,floa
         // Soft, envelope-referenced waveshaping. This replaces the previous
         // mostly-linear filtered DI with independently generated even/odd
         // harmonic components. No pitch tracking or full-band hard clipping.
-        const float z=gs_clip(v/(.002f+.78f*env+.20f*absV),-1.6f,1.6f);
+        const float z=v/(.003f+.75f*env+.48f*absV);
         const float z2=z*z;
         const float odd=v*(z2-.95f);
         const float texture=p[GS_DRIVE];
@@ -94,16 +94,18 @@ GS_INLINE float bow_sample(BowState *s,float x,const uint8_t *raw,float sr) {
     s->sustain+=(target-s->sustain)*s->holdA;
     const float *p=s->p;
     float f=0.f,oct=0.f;
-    bow_band(s,0,h,1.18f,1.f,&f,&oct);
-    bow_band(s,1,h,1.05f,1.f,&f,&oct);
+    bow_band(s,0,h,.95f,.72f,&f,&oct);
+    bow_band(s,1,h,1.05f,.85f,&f,&oct);
     bow_band(s,2,h,1.f,1.f,&f,&oct);
     bow_band(s,3,h,1.15f,1.f,&f,&oct);
     bow_band(s,4,h,1.05f,.35f,&f,&oct);
     bow_band(s,5,h,.65f,.35f,&f,&oct);
-    float wet=(.47f*f+(.20f+2.7f*p[GS_OCTAVE])*oct*s->envelope.even)*s->sustain*swell;
+    float wet=(.47f*f+(.12f+3.6f*p[GS_OCTAVE]*(.45f+.55f*p[GS_OCTAVE]))*oct*s->envelope.even)*s->sustain;
     float bp,lp;bow_svf(&s->color,wet,s->c1,s->c2,s->c3,&bp,&lp);
     wet=lp;
     s->wetDC+=(wet-s->wetDC)*s->dcA;wet-=s->wetDC;
+    // Slow Gear-like final VCA: also masks filter and waveshaper onset.
+    wet*=swell;
     // Keep headroom from the low-level DI through to the DAW. Transparent
     // normal-level output; safety clamp acts only on excursions above full scale.
     float y=(x*(1.f-p[GS_MIX])+wet*p[GS_MIX]*1.50f)*p[GS_LEVEL]*2.f;

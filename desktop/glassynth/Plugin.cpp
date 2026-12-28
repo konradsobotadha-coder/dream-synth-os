@@ -224,7 +224,7 @@ public:
         g.setColour(body);g.fillRoundedRectangle(8.f,8.f,744.f,532.f,18.f);
         g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,744.f,532.f,18.f,1.f);
         write(g,"DREAM SYNTH OS",24,24,370,30,25.f,white,true);
-        write(g,"VST3  /  ALPHA 0.4.3",510,24,221,30,13.f,muted,false,juce::Justification::centredRight);
+        write(g,"VST3  /  ALPHA 0.4.4",510,24,221,30,13.f,muted,false,juce::Justification::centredRight);
         g.setColour(black);g.fillRoundedRectangle(139.f,65.f,482.f,300.f,10.f);
         g.setColour(lcd);g.fillRoundedRectangle(146.f,72.f,468.f,286.f,7.f);
         g.setColour(edge);g.drawRoundedRectangle(146.f,72.f,468.f,286.f,7.f,1.f);

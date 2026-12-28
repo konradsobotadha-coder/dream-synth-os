@@ -4,7 +4,7 @@
 #include "glassynth-core.h"
 enum { SX_SENS=GS_COUNT,SX_VELVET,SX_BALANCE,SX_LEGATO,SX_SUSTAIN,SX_COUNT };
 typedef struct {
-    float fast,slow,gate,amp,attack,release,fastA,slowA,openA,closeA,resetA;
+    float fast,slow,gate,amp,attack,release,fastA,slowA,openA,closeA,longAttack;
     float threshold,velvet,odd,even,sustain,gateScale;
     unsigned cooldown,reset,retriggerCount;
     unsigned legato,initialized;
@@ -23,11 +23,13 @@ GS_INLINE float sx_release_ms(float p){
 GS_INLINE void sx_control(DreamEnvelope*s,const uint8_t*p,float sr,float attack,float release){
     const float smooth=s->initialized?gs_ms(14.f,sr/16.f):1.f;
     if(!s->initialized){
-        s->fastA=gs_ms(5.f,sr);s->slowA=gs_ms(58.f,sr);
-        s->openA=gs_ms(2.f,sr);s->closeA=gs_ms(35.f,sr);s->resetA=gs_ms(2.5f,sr);
+        s->fastA=gs_ms(7.f,sr);s->slowA=gs_ms(85.f,sr);
+        s->openA=gs_ms(3.f,sr);s->closeA=gs_ms(55.f,sr);
         s->initialized=1;
     }
-    s->attack=gs_ms(sx_attack_ms(attack),sr);
+    const float attackMs=sx_attack_ms(attack);
+    s->attack=gs_ms(attackMs,sr);
+    s->longAttack=gs_clip(attackMs/200.f-.25f,0.f,1.f);
     s->release=gs_ms(sx_release_ms(release),sr);
     float sens=p[SX_SENS]*.01f,bal=p[SX_BALANCE]*.01f;
     s->threshold+=smooth*(.00004f+.00160f*(1.f-sens)*(1.f-sens)-s->threshold);
@@ -39,7 +41,9 @@ GS_INLINE void sx_control(DreamEnvelope*s,const uint8_t*p,float sr,float attack,
 }
 GS_INLINE float sx_step(DreamEnvelope*s,float x,float sr){
     float m=gs_abs(x);
-    s->fast+=s->fastA*(m-s->fast);s->slow+=s->slowA*(m-s->slow);
+    // Peak-follow with a slower fall: avoid gain pumping at Bass VI fundamentals.
+    s->fast+=(m-s->fast)*(m>s->fast?s->fastA:s->closeA);
+    s->slow+=s->slowA*(s->fast-s->slow);
     float threshold=s->threshold;
     float target=gs_clip((s->fast-threshold)*s->gateScale,0.f,1.f);
     // A refractory period and filtered transient detector prevent the lowest
@@ -47,21 +51,25 @@ GS_INLINE float sx_step(DreamEnvelope*s,float x,float sr){
     if(s->cooldown)--s->cooldown;
     if(!s->legato&&!s->cooldown){
         const unsigned opening=target>.35f&&s->gate<.12f;
-        const unsigned accent=s->gate>.20f&&s->fast>s->slow*1.65f+.002f;
+        const unsigned accent=s->gate>.20f&&s->fast>s->slow*1.85f+.003f;
         // A fresh onset after a quiet gap can retrigger even while the old
         // amplitude envelope is still high from a long release.
         if(opening|| (accent&&s->amp>.12f)){
             s->cooldown=(unsigned)(sr*.14f);
-            if(s->amp>.12f){s->reset=(unsigned)(sr*.010f);++s->retriggerCount;}
+            if(s->amp>.12f){s->reset=(unsigned)(sr*.025f);++s->retriggerCount;}
         }
     }
     if(s->legato)s->reset=0;
     s->gate+=(target-s->gate)*(target>s->gate?s->openA:s->closeA);
-    if(s->reset){--s->reset;s->amp+=s->resetA*(0.f-s->amp);}
+    if(s->reset){--s->reset;s->amp+=s->fastA*(0.f-s->amp);}
     else s->amp+=(s->gate-s->amp)*(s->gate>s->amp?s->attack:s->release);
     if(s->fast<1.e-18f)s->fast=0.f;
     if(s->slow<1.e-18f)s->slow=0.f;
     if(s->amp<1.e-18f)s->amp=0.f;
-    float transient=gs_clip((s->fast-s->slow)/(.008f+s->fast),0.f,.85f);
-    return s->amp*(1.f-.92f*s->velvet*transient);
+    // Slow swells use a soft-knee amplitude curve and automatic pick rejection.
+    // The control is continuous and never switches the audio waveform abruptly.
+    const float longAttack=s->longAttack;
+    float transient=gs_clip((s->fast-s->slow)/(.008f+s->fast),0.f,.92f);
+    float velvet=s->velvet+(1.f-s->velvet)*longAttack*.85f;
+    return s->amp*(1.f-longAttack*(1.f-s->amp))*(1.f-.92f*velvet*transient);
 }
