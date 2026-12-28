@@ -1,0 +1,6 @@
+build/
+JUCE/
+__pycache__/
+*.vst3
+*.zip
+.DS_Store

@@ -1,0 +1,53 @@
+{
+  "version": 2,
+  "primary": [
+    "DRIVE",
+    "OCTAVE",
+    "TONE",
+    "RESONANCE",
+    {
+      "title": "ENV",
+      "fields": [
+        "SWEEP",
+        "ATTACK",
+        "RELEASE"
+      ]
+    },
+    {
+      "title": "OUTPUT",
+      "fields": [
+        "MIX",
+        "LEVEL"
+      ]
+    }
+  ],
+  "controls": {
+    "MIX": {
+      "widget": "slider"
+    },
+    "DRIVE": {
+      "widget": "slider"
+    },
+    "OCTAVE": {
+      "widget": "slider"
+    },
+    "TONE": {
+      "widget": "slider"
+    },
+    "SWEEP": {
+      "widget": "slider"
+    },
+    "ATTACK": {
+      "widget": "slider"
+    },
+    "RELEASE": {
+      "widget": "slider"
+    },
+    "LEVEL": {
+      "widget": "slider"
+    },
+    "RESONANCE": {
+      "widget": "slider"
+    }
+  }
+}

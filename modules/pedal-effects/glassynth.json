@@ -1,0 +1,128 @@
+{
+  "id": "0x4753594e",
+  "version": 2,
+  "name": "DREAM SYNTH",
+  "category": "PIT",
+  "abi_minor": 4,
+  "state_bytes": 264,
+  "latency_frames": 0,
+  "sample_rate": 48000,
+  "parameters": [
+    {
+      "name": "MIX",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 90
+    },
+    {
+      "name": "DRIVE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 64
+    },
+    {
+      "name": "OCTAVE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 48
+    },
+    {
+      "name": "TONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 53
+    },
+    {
+      "name": "SWEEP",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 48
+    },
+    {
+      "name": "ATTACK",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 14
+    },
+    {
+      "name": "RELEASE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 55
+    },
+    {
+      "name": "LEVEL",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 72
+    },
+    {
+      "name": "RESONANCE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 22
+    }
+  ],
+  "micro_presets": [
+    {
+      "name": "DP LEAD",
+      "values": [
+        90,
+        64,
+        48,
+        53,
+        48,
+        14,
+        55,
+        72,
+        22
+      ]
+    },
+    {
+      "name": "DP RHYTHM",
+      "values": [
+        68,
+        39,
+        23,
+        42,
+        30,
+        8,
+        36,
+        64,
+        12
+      ]
+    },
+    {
+      "name": "CANDY LEAD",
+      "values": [
+        92,
+        74,
+        63,
+        59,
+        57,
+        9,
+        48,
+        70,
+        35
+      ]
+    }
+  ]
+}

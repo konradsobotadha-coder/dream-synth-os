@@ -1,0 +1,59 @@
+name: Dream Synth VST3 alpha
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/glassynth/**'
+      - 'modules/pedal-effects/glassynth-core.h'
+      - '.github/workflows/dream-synth-vst3.yml'
+permissions:
+  contents: read
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 desktop/glassynth/generate.py --check
+      - run: cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx desktop/glassynth/test.c modules/pedal-effects/glassynth.c -lm -o dream-test && ./dream-test
+  vst3:
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 8.0.18-security
+          path: JUCE
+      - if: runner.os == 'macOS'
+        run: cmake -S desktop/glassynth -B build -DJUCE_ROOT="${{ github.workspace }}/JUCE" -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+      - if: runner.os == 'Windows'
+        run: cmake -S desktop/glassynth -B build -DJUCE_ROOT="${{ github.workspace }}/JUCE" -A x64
+      - run: cmake --build build --config Release --parallel 2
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          bundle="build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3"
+          test -f "$bundle/Contents/MacOS/Dream Synth"
+          lipo -verify_arch arm64 x86_64 "$bundle/Contents/MacOS/Dream Synth"
+          codesign --force --deep --sign - "$bundle"
+          codesign --verify --deep --strict "$bundle"
+          ditto -c -k --keepParent "$bundle" Dream-Synth-macOS-universal.vst3.zip
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bundle = "build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3"
+          if (!(Test-Path "$bundle/Contents/x86_64-win/Dream Synth.vst3" -PathType Leaf)) { throw "Missing VST3 binary" }
+          Compress-Archive -LiteralPath $bundle -DestinationPath Dream-Synth-Windows-x64.vst3.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dream-Synth-VST3-${{ matrix.os }}
+          path: Dream-Synth-*.vst3.zip
+          if-no-files-found: error
+          retention-days: 7
