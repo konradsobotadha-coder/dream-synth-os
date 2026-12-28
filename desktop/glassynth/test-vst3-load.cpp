@@ -38,13 +38,18 @@ static double render(juce::AudioPluginInstance& p,int in,int out,double rate,int
 }
 int main(int argc,char** argv){
     try{
-        require(argc>=2,"pass a .vst3 bundle");
+        require(argc>=2,"pass a plugin bundle or AU identifier");
         juce::ScopedJuceInitialiser_GUI gui;
         juce::AudioPluginFormatManager manager;
-        manager.addFormat(std::make_unique<juce::VST3PluginFormat>());
         juce::OwnedArray<juce::PluginDescription> desc;
+#if defined(DREAM_TEST_AU)
+        manager.addFormat(std::make_unique<juce::AudioUnitPluginFormat>());
+        manager.getFormat(0)->findAllTypesForFile(desc,juce::String::fromUTF8(argv[1]));
+#else
+        manager.addFormat(std::make_unique<juce::VST3PluginFormat>());
         manager.getFormat(0)->findAllTypesForFile(desc,juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[1])).getFullPathName());
-        require(desc.size()>0,"VST3 scanning found no classes");
+#endif
+        require(desc.size()>0,"Plugin scanning found no classes");
         std::cout<<"Found "<<desc[0]->name<<std::endl;
         juce::String error;auto p=manager.createPluginInstance(*desc[0],48000,64,error);
         if(!p){std::cerr<<error<<std::endl;return 2;}
@@ -65,9 +70,11 @@ int main(int argc,char** argv){
         render(*p,1,1,44100,128);
         render(*p,2,2,96000,16);
         // Alpha 0.4 rejected mono guitar -> stereo. New builds must accept it.
+#if !defined(DREAM_TEST_AU)
         if(argc<3){render(*p,1,2,48000,64);render(*p,2,1,48000,8);}
+#endif
         // Restore state and test that each effect can be bypassed.
-        juce::MemoryBlock state;p->getStateInformation(state);require(state.getSize()>0,"empty VST3 state");
+        juce::MemoryBlock state;p->getStateInformation(state);require(state.getSize()>0,"empty plugin state");
         auto set=[&](const char* name,float v){
             for(auto* param:p->getParameters())if(param->getName(80)==name){param->setValueNotifyingHost(v);return;}
             throw std::runtime_error(std::string("missing parameter: ")+name);

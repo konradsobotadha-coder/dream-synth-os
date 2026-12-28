@@ -19,9 +19,15 @@ else()
   endif()
 endif()
 
+# Native effect format per OS (explicit override available for development).
+if(APPLE)
+  set(DREAM_SYNTH_FORMATS AU CACHE STRING "Plugin formats")
+else()
+  set(DREAM_SYNTH_FORMATS VST3 CACHE STRING "Plugin formats")
+endif()
 juce_add_plugin(Glassynth COMPANY_NAME "Dream Synth OS"
   BUNDLE_ID org.glassynth.effect PLUGIN_MANUFACTURER_CODE Glss PLUGIN_CODE GsYn
-  FORMATS VST3 PRODUCT_NAME "Dream Synth"
+  FORMATS ${DREAM_SYNTH_FORMATS} AU_MAIN_TYPE kAudioUnitType_Effect PRODUCT_NAME "Dream Synth"
   IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE
   COPY_PLUGIN_AFTER_BUILD FALSE VST3_CATEGORIES Fx)
 juce_add_binary_data(DreamVintageFont SOURCES fonts/dream_lcd.ttf)
@@ -33,8 +39,16 @@ if(BUILD_TESTING)
   add_test(NAME dream-panel COMMAND dream_panel_test)
   add_executable(dream_vintage_test test-vintage.cpp)
   add_test(NAME dream-vintage COMMAND dream_vintage_test)
-  # Load the real packaged VST3 through JUCE's host API; no linked DSP shortcuts.
-  add_executable(dream_vst3_smoke test-vst3-load.cpp)
-  target_compile_definitions(dream_vst3_smoke PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
-  target_link_libraries(dream_vst3_smoke PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+  # Load the actual installed/unpacked plugin through JUCE's host API.
+  if(APPLE)
+    juce_add_console_app(dream_au_smoke PLUGINHOST_AU TRUE)
+    target_sources(dream_au_smoke PRIVATE test-vst3-load.cpp)
+    target_compile_definitions(dream_au_smoke PRIVATE DREAM_TEST_AU=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(dream_au_smoke PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+    add_test(NAME dream-au-smoke COMMAND dream_au_smoke "AudioUnit:Effects/aufx,GsYn,Glss")
+  else()
+    add_executable(dream_vst3_smoke test-vst3-load.cpp)
+    target_compile_definitions(dream_vst3_smoke PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(dream_vst3_smoke PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+  endif()
 endif()
