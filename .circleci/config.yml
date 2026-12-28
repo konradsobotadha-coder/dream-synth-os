@@ -1,0 +1,61 @@
+version: 2.1
+jobs:
+  au-arm64:
+    macos:
+      xcode: "26.4.1"
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Verify native Apple Silicon and toolchain
+          command: |
+            set -euo pipefail
+            test "$(uname -m)" = arm64
+            sw_vers
+            xcodebuild -version
+            if ! command -v cmake >/dev/null 2>&1; then
+              brew install cmake
+            fi
+            cmake --version
+      - run:
+          name: Fetch pinned JUCE
+          command: |
+            set -euo pipefail
+            git clone --depth 1 --branch 8.0.18-security https://github.com/juce-framework/JUCE.git JUCE
+            git -C JUCE rev-parse HEAD
+      - run:
+          name: Configure AUv2 arm64 only
+          command: |
+            set -euo pipefail
+            cmake -S desktop/glassynth -B build -DJUCE_ROOT="$PWD/JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DDREAM_SYNTH_FORMATS=AU -DBUILD_TESTING=OFF
+      - run:
+          name: Compile only the AU bundle
+          command: cmake --build build --config Release --target Glassynth_AU --parallel 3
+          no_output_timeout: 20m
+      - run:
+          name: Package AU (not host-validated)
+          command: |
+            set -euo pipefail
+            mkdir -p dist
+            bundle="build/Glassynth_artefacts/Release/AU/Dream Synth.component"
+            test -d "$bundle"
+            plist="$bundle/Contents/Info.plist"
+            exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")
+            test "$(lipo -archs "$bundle/Contents/MacOS/$exe")" = arm64
+            /usr/libexec/PlistBuddy -c 'Print AudioComponents:0:type' "$plist" | grep -Fx aufx
+            /usr/libexec/PlistBuddy -c 'Print AudioComponents:0:subtype' "$plist" | grep -Fx GsYn
+            /usr/libexec/PlistBuddy -c 'Print AudioComponents:0:manufacturer' "$plist" | grep -Fx Glss
+            codesign --force --deep --sign - "$bundle"
+            codesign --verify --deep --strict "$bundle"
+            ditto -c -k --keepParent "$bundle" dist/Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
+            test -s dist/Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
+      - store_artifacts:
+          path: dist/Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
+          destination: Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
+workflows:
+  au-alpha-arm64:
+    jobs:
+      - au-arm64:
+          filters:
+            branches:
+              only: alpha-0.4.4-au-circleci
