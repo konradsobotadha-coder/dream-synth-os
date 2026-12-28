@@ -50,6 +50,7 @@ int main(int argc,char** argv){
         if(!p){std::cerr<<error<<std::endl;return 2;}
         require(p->getParameters().size()>=27,"missing BOWED controls");
         require(p->getLatencySamples()==0,"unexpected synthesis buffering");
+        require(p->getTailLengthSeconds()>=40.,"reported delay/reverb tail is too short");
         require(p->hasEditor(),"missing editor");
         {
             std::unique_ptr<juce::AudioProcessorEditor> editor(p->createEditorAndMakeActive());

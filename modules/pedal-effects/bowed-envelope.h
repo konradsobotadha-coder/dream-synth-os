@@ -45,9 +45,15 @@ GS_INLINE float sx_step(DreamEnvelope*s,float x,float sr){
     // A refractory period and filtered transient detector prevent the lowest
     // Bass VI string from repeatedly resetting the envelope each cycle.
     if(s->cooldown)--s->cooldown;
-    if(!s->legato&&!s->cooldown&&s->gate>.20f&&s->amp>.12f&&
-       s->fast>s->slow*1.65f+.002f){
-        s->reset=(unsigned)(sr*.010f);s->cooldown=(unsigned)(sr*.14f);++s->retriggerCount;
+    if(!s->legato&&!s->cooldown){
+        const unsigned opening=target>.35f&&s->gate<.12f;
+        const unsigned accent=s->gate>.20f&&s->fast>s->slow*1.65f+.002f;
+        // A fresh onset after a quiet gap can retrigger even while the old
+        // amplitude envelope is still high from a long release.
+        if(opening|| (accent&&s->amp>.12f)){
+            s->cooldown=(unsigned)(sr*.14f);
+            if(s->amp>.12f){s->reset=(unsigned)(sr*.010f);++s->retriggerCount;}
+        }
     }
     if(s->legato)s->reset=0;
     s->gate+=(target-s->gate)*(target>s->gate?s->openA:s->closeA);

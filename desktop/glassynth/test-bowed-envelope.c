@@ -42,6 +42,16 @@ int main(void){
     }
     printf("legato/retrigger count %u/%u\n",leg.retriggerCount,retrigger.retriggerCount);
     CHECK(leg.retriggerCount==0&&retrigger.retriggerCount>0&&retrigger.retriggerCount<6);
+    // A new strum after a short gap must reset an envelope still held up
+    // by a long release, even though the input gate has fully closed.
+    DreamEnvelope gapLeg={0},gapRetrig={0};p[SX_LEGATO]=1;sx_control(&gapLeg,p,48000,.05f,1.f);
+    p[SX_LEGATO]=0;sx_control(&gapRetrig,p,48000,.05f,1.f);
+    for(int n=0;n<48000;n++){
+        float x=n<24000?.08f*sinf(n*.0144f):n<34000?0.f:.08f*sinf(n*.0144f);
+        sx_step(&gapLeg,x,48000);sx_step(&gapRetrig,x,48000);
+    }
+    printf("gap legato/retrigger count %u/%u\n",gapLeg.retriggerCount,gapRetrig.retriggerCount);
+    CHECK(gapLeg.retriggerCount==0&&gapRetrig.retriggerCount==1);
     // Measure both harmonic-balance endpoints using a 110 Hz input.
     double ratios[2];
     for(int i=0;i<2;i++){

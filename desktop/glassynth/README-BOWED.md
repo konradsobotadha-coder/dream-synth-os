@@ -18,7 +18,7 @@ attack/release mapping changed; older VST controls migrate, not old sound.
 
 Delay is independently switchable, with mix/time 40–650 ms/feedback, stereo
 wet taps from a bandwidth-limited quarter-rate delay line. No added latency in
-the direct path. Native chain at 48 kHz: BOWED PAD or HARMONIC SYNTH → BOW CHORUS
+the direct path. VST3 reports a conservative 45-second maximum stereo-effect tail. Native chain at 48 kHz: BOWED PAD or HARMONIC SYNTH → BOW CHORUS
 → BOW DELAY → BOW REVERB. Four active modules of five available. State totals
 36572 bytes bowed or 36188 bytes harmonic, excludes code and firmware. Actual
 SRAM/CPU admission and analog loopback latency unmeasured.

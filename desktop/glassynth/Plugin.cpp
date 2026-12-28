@@ -55,7 +55,7 @@ public:
     bool acceptsMidi() const override {return false;}
     bool producesMidi() const override {return false;}
     bool isMidiEffect() const override {return false;}
-    double getTailLengthSeconds() const override {return 18.;}
+    double getTailLengthSeconds() const override {return 45.;}
     int getNumPrograms() override {return BP_PROGRAMS;}
     int getCurrentProgram() override {return program.load();}
     void setCurrentProgram(int p) override {if(p<0||p>=BP_PROGRAMS)return; program.store(p); for(int i=0;i<BP_COUNT;i++) setParam(i,bp_presets[p][i]);}
