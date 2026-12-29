@@ -79,6 +79,6 @@ curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 "https://gi
 ditto -x -k "$temp_dir/pluginval.zip" "$temp_dir/pluginval"
 validator="$temp_dir/pluginval/pluginval.app/Contents/MacOS/pluginval"
 test -x "$validator"
-lipo -verify_arch arm64 "$validator"
+lipo "$validator" -verify_arch arm64
 bounded 300 "$validator" --validate-in-process --strictness-level 5 --output-dir "$PWD/validation" "$installed" 2>&1 | tee validation/pluginval-console.log
 grep -Eq '^[[:space:]]*SUCCESS[[:space:]]*$' validation/pluginval-console.log
