@@ -52,8 +52,27 @@ sys.exit(code if code>=0 else 128-code)
 PYCODE
 }
 echo "Installed arm64 AU at $installed; validating specific component."
-bounded 180 auval -v aufx GsYn Glss 2>&1 | tee validation/auval.log
-grep -q 'AU VALIDATION SUCCEEDED' validation/auval.log
+# A clean headless macOS runner can have a stale AudioComponentRegistrar
+# immediately after copying a bundle. Refresh only this CI user's registrar.
+if [[ "${CIRCLECI:-}" == true || "${GITHUB_ACTIONS:-}" == true ]]; then
+    killall -TERM -u "$(id -un)" AudioComponentRegistrar 2>/dev/null || true
+    sleep 3
+fi
+# Retry discovery failures only. Never retry (or waive) a real AU validation
+# failure, and keep every attempt in the diagnostics artifact.
+for attempt in 1 2 3 4; do
+    echo "auval attempt $attempt"
+    if bounded 180 auval -v aufx GsYn Glss 2>&1 | tee "validation/auval-attempt-${attempt}.log"; then
+        cp "validation/auval-attempt-${attempt}.log" validation/auval.log
+        grep -q 'AU VALIDATION SUCCEEDED' validation/auval.log
+        break
+    fi
+    cp "validation/auval-attempt-${attempt}.log" validation/auval.log
+    if [[ "$attempt" == 4 ]] || ! grep -Fq "didn't find the component" validation/auval.log; then
+        exit 1
+    fi
+    sleep 5
+done
 echo "CoreAudio validation passed; loading AU through JUCE host."
 bounded 180 ctest --test-dir "$build_dir" -C Release --output-on-failure --no-tests=error -R '^dream-au-smoke$' 2>&1 | tee validation/host-smoke.log
 curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip" -o "$temp_dir/pluginval.zip"
