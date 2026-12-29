@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Overlay the audited 240x240 Dream panel onto a pinned COMPUTE tree.
-Preserve module/ABI/preset layout; replace tuner foot chord. Refuse mismatched source."""
+Preserve module/ABI/preset layout; separate Freeze, tuner and recovery chords. Refuse mismatched source."""
 from pathlib import Path
 import sys, shutil
 root=Path(sys.argv[1])
@@ -104,8 +104,9 @@ static __attribute__((noinline,minsize)) void live_view(unsigned faults,uint32_t
         }
         // Empty strips must overwrite the preceding screen as well.''')
 ])
-# Keep persisted COMPUTE enums/layout unchanged while removing tuner entry points.
+# Keep persisted COMPUTE enums/layout unchanged; tuner is shortcut-only.
 shutil.copyfile(Path(__file__).with_name('freeze_gesture.h'),root/'firmware/core/dream_freeze_gesture.h')
+shutil.copyfile(Path(__file__).with_name('tuner_gesture.h'),root/'firmware/core/dream_tuner_gesture.h')
 patch('firmware/core/m3_panel.h',[
 ('    {TUNER_SERVICE,0,"Tuner"},\n',''),
 ('static void panel_open_tuner(void)\n{','static __attribute__((unused)) void panel_open_tuner(void)\n{'),
@@ -116,6 +117,7 @@ patch('firmware/core/m3_panel.h',[
 ('    static uint32_t feet_since, home_since, rom_since;','    static uint32_t home_since, rom_since;'),
 ('    static uint8_t foot_chord, home_fired, rom_chord;','    static uint8_t home_fired, rom_chord;\n    static DreamFreezeGesture dream_feet;'),
 ('static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32_t ticks)','''#include "dream_freeze_gesture.h"
+#include "dream_tuner_gesture.h"
 #if COMPUTE_M7
 // Only a unique active instance of the known schema is eligible.
 static FxInstance *dream_freeze_target(void)
@@ -141,9 +143,23 @@ static void dream_freeze_toggle(void)
 }
 #endif
 static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32_t ticks)'''),
-('    if ((keys & ROM_KEYS) == ROM_KEYS) {\n#if COMPUTE_M7\n        pending_tap=second_tap=0;','    if ((keys & ROM_KEYS) == ROM_KEYS) {\n        dream_feet.state=DREAM_FEET_DRAIN;\n#if COMPUTE_M7\n        pending_tap=second_tap=0;'),
+('    static uint32_t home_release, key_since[6], push_since;','    static uint32_t home_release, key_since[6], push_since;\n    static DreamTunerGesture dream_tuner;'),
+('    int chord=(keys & ROM_KEYS)==ROM_KEYS || rom_chord || (!tap_mode && (keys & FEET)==FEET);','    int chord=(keys & ROM_KEYS)==ROM_KEYS || rom_chord || (!tap_mode && (keys & FEET)==FEET) ||\n        (keys&(KEY_FX|KEY_AMP))==(KEY_FX|KEY_AMP) || dream_tuner.state;'),
+('        foot.single=foot_chord=foot.long_press=rom_chord=0;','        foot.single=foot.long_press=rom_chord=0;\n        dream_feet.state=DREAM_FEET_DRAIN;\n        dream_tuner.state=(keys&(KEY_FX|KEY_AMP))?DREAM_TUNER_DRAIN:DREAM_TUNER_IDLE;'),
+('    if ((keys & ROM_KEYS) == ROM_KEYS) {\n#if COMPUTE_M7\n        pending_tap=second_tap=0;','    if ((keys & ROM_KEYS) == ROM_KEYS) {\n        dream_feet.state=(keys&FEET)?DREAM_FEET_DRAIN:DREAM_FEET_IDLE;\n#if COMPUTE_M7\n        pending_tap=second_tap=0;\n        dream_tuner.state=(keys&(KEY_FX|KEY_AMP))?DREAM_TUNER_DRAIN:DREAM_TUNER_IDLE;'),
+('    if (!tap_mode && foot.single==FOOT_DOWN && (raw & FEET)!=FEET && ticks-foot.at>=FOOT_HOLD_TICKS) {','''    unsigned tuner_event=dream_tuner_gesture(&dream_tuner,keys,KEY_FX|KEY_AMP,ticks,350000u*FM1_TICKS_PER_US);
+    if(tuner_event!=DREAM_TUNER_NONE){
+        pending_tap=second_tap=push_pending=mod_replace_preview=0;
+        held|=KEY_FX|KEY_AMP;
+        dream_feet.state=(keys&FEET)?DREAM_FEET_DRAIN:DREAM_FEET_IDLE;
+        if(tuner_event==DREAM_TUNER_TOGGLE){
+            if(page==TUNER)panel_home();else panel_open_tuner();
+        }
+        // Never allow either member of this chord to become a solo shortcut.
+        return 0;
+    }
+    if (!tap_mode && foot.single==FOOT_DOWN && (raw & FEET)!=FEET && ticks-foot.at>=FOOT_HOLD_TICKS) {'''),
 ('    if (tap_mode) {\n        if (down & FOOT_DOWN) {','    if (tap_mode) {\n        dream_feet.state=(keys&FEET)?DREAM_FEET_DRAIN:DREAM_FEET_IDLE;\n        if (down & FOOT_DOWN) {'),
-('        foot.single=foot_chord=foot.long_press=rom_chord=0;','        foot.single=foot.long_press=rom_chord=0;\n        dream_feet.state=DREAM_FEET_DRAIN;'),
 ('    if ((keys & FEET) == FEET) {\n        if (!foot_chord) { feet_since = ticks; foot_chord = 1; }\n        if (foot_chord == 1 && ticks - feet_since >= 700000u * FM1_TICKS_PER_US) {\n            if (page == TUNER) panel_home(); else panel_open_tuner();\n            foot_chord = 2;\n        }\n        return 0;\n    }\n    if (foot_chord) {\n        if (!(keys & FEET)) foot_chord = 0;\n        up &= ~FEET;\n    }','''    unsigned dream_event=dream_freeze_gesture(&dream_feet,keys&FEET,FEET,ticks,
         350000u*FM1_TICKS_PER_US,page==PLAY && (keys&~FEET)==0);
 #if COMPUTE_M7

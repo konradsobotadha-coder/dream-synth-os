@@ -24,6 +24,8 @@ jobs:
           /tmp/test-meter
           cc -std=c11 -Wall -Wextra -Werror dream-panel/test-freeze-gesture.c -o /tmp/test-freeze-gesture
           /tmp/test-freeze-gesture
+          cc -std=c11 -Wall -Wextra -Werror dream-panel/test-tuner-gesture.c -o /tmp/test-tuner-gesture
+          /tmp/test-tuner-gesture
           python3 dream-panel/apply-vintage.py compute
           cd compute
           git diff --check
