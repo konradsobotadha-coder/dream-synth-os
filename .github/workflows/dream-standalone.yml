@@ -1,0 +1,145 @@
+name: Dream Synth OS standalone - factory V20
+on:
+  workflow_dispatch:
+  push:
+    branches: [dream-synth-os-standalone]
+    paths:
+      - 'hardware/legacy/**'
+      - 'hardware/standalone/**'
+      - 'dream-panel/**'
+      - '.github/workflows/dream-standalone.yml'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: alexknip-volgastimme/compute-blackbox
+          ref: 3e565ae0a852a60b1b897d3ced0fadf62e566c7e
+          path: compute
+      - name: Offline qualification and panel regression tests
+        run: |
+          python3 hardware/legacy/test_preflight.py
+          for test in vintage-meter dream-logo dream-boot freeze-gesture tuner-gesture; do
+            cc -std=c11 -Wall -Wextra -Werror "dream-panel/test-$test.c" -o "/tmp/test-$test"
+            "/tmp/test-$test"
+          done
+          python3 dream-panel/apply-vintage.py compute
+          python3 hardware/standalone/prepare.py compute
+          git -C compute diff --check
+          git -C compute -c user.name="Dream Synth build" -c user.email="build@example.invalid" add firmware tools web tests
+          git -C compute -c user.name="Dream Synth build" -c user.email="build@example.invalid" commit -m "Dream Synth OS standalone firmware 0.5.1"
+      - name: Pinned native toolchain
+        working-directory: compute
+        run: |
+          JIELI_DEST="$RUNNER_TEMP/jieli" sh tools/setup-toolchain.sh
+          echo "JIELI_TOOLCHAIN=$RUNNER_TEMP/jieli/toolchain" >> "$GITHUB_ENV"
+      - name: Link exact Legacy LIB6 board firmware and check package
+        working-directory: compute
+        run: |
+          sh tools/build.sh m12-unified
+          python3 tests/package.py build/m12-unified
+      - name: Compile native Dream Synth effects separately
+        run: |
+          cp modules/pedal-effects/bowed-* compute/modules/pedal-effects/
+          cp modules/pedal-effects/glassynth-core.h compute/modules/pedal-effects/
+          cd compute
+          for mod in pad harmonic chorus delay reverb freeze; do
+            make "build/modules/pedal-effects/bowed-$mod.llfx"
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile desktop presets and round-trip native LIB6 bank
+        run: |
+          mkdir -p compute/hardware/legacy compute/desktop/glassynth diagnostics
+          cp hardware/legacy/{export-presets.c,qualify-bank.mjs,overlay-fixture.mjs,test-overlay-fixture.mjs,qualify-dma.py,qualify-runtime.py,qualify-ota.mjs} compute/hardware/legacy/
+          cp -r hardware/legacy/installer compute/hardware/legacy/
+          cp -r hardware/standalone compute/hardware/
+          cp desktop/glassynth/factory-seed.mjs compute/desktop/glassynth/
+          cd compute
+          node hardware/legacy/test-overlay-fixture.mjs
+          cc -std=c11 -O2 hardware/legacy/export-presets.c -lm -o /tmp/dream-presets
+          /tmp/dream-presets > /tmp/dream-presets.json
+          package="$(python3 tools/build_artifacts.py build/m12-unified)"
+          sh tools/compumulator.sh run --mode strict --dma 32 --mhz 360 --firmware "$package" --out "$RUNNER_TEMP/dream-base" --save-flash
+          node hardware/legacy/qualify-bank.mjs /tmp/dream-presets.json ../diagnostics "$RUNNER_TEMP/dream-base/physical.nor" "$RUNNER_TEMP/dream-seeded.nor" "$RUNNER_TEMP/dream.compute-pack"
+      - name: Strict native emulator screen (all nine presets and two no-Freeze controls)
+        working-directory: compute
+        run: |
+          package="$(python3 tools/build_artifacts.py build/m12-unified)"
+          python3 hardware/legacy/qualify-dma.py "$package" ../diagnostics
+      - name: Qualify direct factory V20 installation (native USB OTA emulator)
+        working-directory: compute
+        run: |
+          # Official image is used only as a test input, never bundled or published.
+          curl --fail --location --retry 2 --max-time 180 "https://web.archive.org/web/20260714131521id_/https://yms-file-store.oss-cn-hongkong.aliyuncs.com/software/firmware/BlackBox.fwsc" -o "$RUNNER_TEMP/stock-v20.fwsc"
+          echo "c0fef191b860d3b20f77fc492a24986eef2d12df44bb5e38355684820e26cb08  $RUNNER_TEMP/stock-v20.fwsc" | sha256sum -c -
+          emu="$(sh tools/compumulator.sh build)"
+          node hardware/standalone/qualify-factory.mjs "$emu" "$RUNNER_TEMP/stock-v20.fwsc" "$RUNNER_TEMP/dream-seeded.nor" "$RUNNER_TEMP/dream-factory" ../diagnostics
+      - name: Boot the factory-installed OS and test native gestures
+        working-directory: compute
+        run: |
+          test -f "$RUNNER_TEMP/dream-factory/boot"
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          p=Path("tools/compumulator/symbols.py")
+          s=p.read_text()
+          old='[("param_byte1", 1), ("held", 18)'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'[("param_byte0", 0), ("param_byte1", 1), ("held", 18)'))
+          PYCODE
+          package="$(python3 tools/build_artifacts.py build/m12-unified)"
+          python3 hardware/legacy/qualify-runtime.py "$package" "$RUNNER_TEMP/dream-factory/boot" ../diagnostics
+      - name: Build and verify dedicated factory installer payload
+        working-directory: compute
+        run: |
+          node hardware/standalone/build-installer.mjs ../diagnostics "$RUNNER_TEMP/dream-factory" hardware/legacy/installer/site "$GITHUB_SHA"
+          node --check hardware/legacy/installer/site/install.mjs
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Test localhost launcher and cross-build Windows x64 alpha installer
+        working-directory: compute/hardware/legacy/installer
+        run: |
+          go test main.go main_test.go
+          mkdir -p "$GITHUB_WORKSPACE/installer-delivery"
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o "$GITHUB_WORKSPACE/installer-delivery/DreamSynth-Standalone-Installer.exe" main.go
+          cp "$GITHUB_WORKSPACE/hardware/standalone/README.md" "$GITHUB_WORKSPACE/installer-delivery/README.md"
+          cp site/SOURCE.txt site/LICENSE.txt site/NOTICE.txt "$GITHUB_WORKSPACE/installer-delivery/"
+          cd "$GITHUB_WORKSPACE/installer-delivery"
+          sha256sum DreamSynth-Standalone-Installer.exe > SHA256SUMS.txt
+          cp "$GITHUB_WORKSPACE/diagnostics/"{bank-report,dma-report,runtime-report,factory-report}.json .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DreamSynth-OS-Alpha-0.5.1-Standalone-Legacy-Windows
+          path: installer-delivery/
+          if-no-files-found: error
+      - name: Prepare read-only engineering report
+        if: always()
+        run: |
+          mkdir -p diagnostics
+          for f in compute.map app-sections.txt manifest.json; do
+            if [ -f "compute/build/m12-unified/$f" ]; then cp "compute/build/m12-unified/$f" diagnostics/; fi
+          done
+          if compgen -G 'compute/build/modules/pedal-effects/bowed-*.llfx' > /dev/null; then
+            sha256sum compute/build/modules/pedal-effects/bowed-*.llfx | sed 's@compute/build/modules/pedal-effects/@@' > diagnostics/module-hashes.txt
+          fi
+          cp hardware/standalone/README.md diagnostics/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DreamOS-Standalone-Engineering
+          path: |
+            diagnostics/*.json
+            diagnostics/*.txt
+            diagnostics/*.map
+            diagnostics/README.md
+            !diagnostics/scenarios.json
+            !diagnostics/p*-*.json
+          if-no-files-found: error
