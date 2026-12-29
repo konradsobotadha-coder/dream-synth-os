@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Synthetic archive fixtures only; no real user/device dumps."""
 import hashlib
+import subprocess
+import sys
+from pathlib import Path
 import struct
 import unittest
 from preflight import SIZE, BASELINE, enc, crc, inspect
@@ -39,6 +42,12 @@ class TestPreflight(unittest.TestCase):
         result = inspect(self.good)
         self.assertEqual(result["profile"], "Legacy")
         self.assertFalse(result["flash_authorized"])
+
+    def test_staged_cli_rejected_without_opening_file(self):
+        proc = subprocess.run([sys.executable, str(Path(__file__).with_name("preflight.py")),
+                               "synthetic.staged.compute-device"], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("Staged backups are not accepted", proc.stdout)
 
     def test_corrupt_archive(self):
         damaged = bytearray(self.good)
