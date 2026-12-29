@@ -5,6 +5,7 @@ on:
     branches: [hardware-legacy-lib6]
     paths:
       - 'hardware/legacy/**'
+      - 'dream-panel/**'
       - '.github/workflows/dream-legacy-lib6.yml'
 permissions:
   contents: read
@@ -54,7 +55,7 @@ jobs:
       - name: Compile desktop presets and round-trip native LIB6 bank
         run: |
           mkdir -p compute/hardware/legacy compute/desktop/glassynth diagnostics
-          cp hardware/legacy/{export-presets.c,qualify-bank.mjs,overlay-fixture.mjs,test-overlay-fixture.mjs,qualify-dma.py,qualify-runtime.py} compute/hardware/legacy/
+          cp hardware/legacy/{export-presets.c,qualify-bank.mjs,overlay-fixture.mjs,test-overlay-fixture.mjs,qualify-dma.py,qualify-runtime.py,qualify-ota.mjs} compute/hardware/legacy/
           cp desktop/glassynth/factory-seed.mjs compute/desktop/glassynth/
           cd compute
           node hardware/legacy/test-overlay-fixture.mjs
@@ -83,6 +84,10 @@ jobs:
           PYCODE
           package="$(python3 tools/build_artifacts.py build/m12-unified)"
           python3 hardware/legacy/qualify-runtime.py "$package" "$RUNNER_TEMP/dream-seeded.nor" ../diagnostics
+      - name: Synthetic Legacy OTA bridge and interrupted-update recovery
+        working-directory: compute
+        run: |
+          node hardware/legacy/qualify-ota.mjs "$RUNNER_TEMP/dream-seeded.nor" "$RUNNER_TEMP/dream-ota" ../diagnostics
       - name: Prepare read-only engineering report
         if: always()
         run: |

@@ -87,3 +87,16 @@ sample). This avoids a false initial-load assertion while still requiring
 all six modules to execute. The Freeze chord is enabled on PLAY and the
 default GRAPH/CHAIN screen, not on edit, setup or tuner pages. The strict
 GPIO scenario checks HOLD and audio sustain/release on the default screen.
+
+## Synthetic OTA qualification
+
+After runtime tests pass, the engineering CI runs the upstream stock.c
+wire-model harness on synthetic ROM/SPL, RF and board-identity data with the
+qualified Dream bank. It compares Legacy COMPUTE 0.9.6's published package
+to the new candidate package, rejects damaged packages and the Modern
+profile, checks the entire expected NOR after a bridge update, and exercises
+interrupted staging / refresh and retry refusal. No real backup, physical
+device, flash command, or binary artifact is used or delivered. The published
+0.9.6 package is a test baseline, not a claim that every device's installed
+firmware has the same package digest. Physical recovery remains a separate
+release gate.
