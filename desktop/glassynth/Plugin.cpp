@@ -179,6 +179,8 @@ class GlassEditor final : public juce::AudioProcessorEditor, private juce::Timer
 public:
     explicit GlassEditor(GlassProcessor& p):AudioProcessorEditor(p),processor(p) {
         setLookAndFeel(&skin);setOpaque(true);
+        if(auto xml=juce::XmlDocument::parse(juce::String::fromUTF8(BinaryData::sas_logo_svg,BinaryData::sas_logo_svgSize)))
+            sasLogo=juce::Drawable::createFromSVG(*xml);
         for(int i=0;i<panel::pageCount;i++){
             auto& b=tabs[i];b.setButtonText(panel::keys[i]);
             b.setTooltip(juce::String(panel::subtitles[i]));
@@ -250,6 +252,7 @@ public:
         g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,904.f,728.f,12.f,1.f);
         drawLogo(g,26,23,3);
         write(g,"ALPHA 0.5.1",244,25,145,24,12.f,muted);
+        if(sasLogo) sasLogo->drawWithin(g,juce::Rectangle<float>(419.f,12.f,82.f,51.f),juce::RectanglePlacement::centred,.9f);
         g.setColour(edge);g.drawHorizontalLine(64,24,896);
         g.setColour(black);g.fillRoundedRectangle(173.f,79.f,574.f,264.f,10.f);
         g.setColour(lcd);g.fillRoundedRectangle(181.f,87.f,558.f,248.f,5.f);
@@ -430,6 +433,7 @@ private:
         });
     }
     GlassProcessor& processor;HardwareLook skin;panel::Model model;
+    std::unique_ptr<juce::Drawable> sasLogo;
     juce::Typeface::Ptr lcdFace=juce::Typeface::createSystemTypefaceFor(BinaryData::dream_lcd_ttf,BinaryData::dream_lcd_ttfSize);
     std::array<juce::TextButton,panel::pageCount> tabs;
     std::array<juce::TextButton,4> rowButtons;

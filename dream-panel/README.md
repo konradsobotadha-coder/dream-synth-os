@@ -13,3 +13,6 @@ The gesture test is host-side only; full firmware linkage, real-pedal button tim
 
 ## Alpha 0.5.1 brand and startup
 The shared square-pixel Dream Synth wordmark is original bitmap data reused by the desktop and 240×240 LCD. The firmware draws it once at boot, animates only 8 small progress rectangles at the original 160 ms phase cadence, and preserves the existing boot timeout, LED sequence, physical keys, scene tiles and OTA/recovery screens. The old DSP and preset IDs are unchanged. The on-device LIVE scene grid remains the original 2×2 layout. Tests check bounded LCD windows, pixel counts and boot phases. No claim is made about physical DMA, display or direct stock installation. Use a matching upstream hardware profile and verify stock restoration before any device write.
+
+## Saturday Audio Solutions co-branding
+The desktop header uses the supplied transparent SAS vector mark, centered horizontally. The boot splash uses a 112×69 one-bit raster of the same mark in cream; it is drawn once and the existing progress cadence and LED updates are retained. The source change is UI-only; DSP, preset schema, OTA/recovery and normal live UI are unchanged. The splash remains an engineering preview until tested on actual hardware.

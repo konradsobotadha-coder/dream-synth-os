@@ -12,7 +12,11 @@ static void leds_write(uint8_t n){led=n;}
 #include "dream_boot.h"
 int main(void){
     dream_boot_logo();
-    assert(windows==2&&pixels==2*145*40&&ink>2000&&rects==4);
+    assert(windows==3&&pixels==2*116*32+SAS_LOGO_W*SAS_LOGO_H&&ink>2000&&rects==4);
+    unsigned brand=0;
+    for(unsigned y=0;y<SAS_LOGO_H;++y)for(unsigned x=0;x<SAS_LOGO_W;++x)brand+=sas_logo_pixel(x,y);
+    assert(brand>800&&brand<SAS_LOGO_W*SAS_LOGO_H/2);
+    assert(!sas_logo_pixel(SAS_LOGO_W,0)&&!sas_logo_pixel(0,SAS_LOGO_H));
     unsigned phase=99;
     for(unsigned i=0;i<8;i++){phase=dream_startup_step(i*160,phase);assert(phase==i);}
     assert(rects==4+8*8&&led==(uint8_t)~127u);

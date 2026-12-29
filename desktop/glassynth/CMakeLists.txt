@@ -33,7 +33,7 @@ juce_add_plugin(Glassynth COMPANY_NAME "Dream Synth OS"
   FORMATS ${DREAM_SYNTH_FORMATS} AU_MAIN_TYPE kAudioUnitType_Effect PRODUCT_NAME "Dream Synth"
   IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE
   COPY_PLUGIN_AFTER_BUILD FALSE VST3_CATEGORIES Fx)
-juce_add_binary_data(DreamVintageFont SOURCES fonts/dream_lcd.ttf)
+juce_add_binary_data(DreamVintageFont SOURCES fonts/dream_lcd.ttf assets/sas_logo.svg)
 target_sources(Glassynth PRIVATE Plugin.cpp PanelModel.h VintagePanel.h)
 target_compile_definitions(Glassynth PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(Glassynth PRIVATE DreamVintageFont juce::juce_audio_utils juce::juce_recommended_config_flags)

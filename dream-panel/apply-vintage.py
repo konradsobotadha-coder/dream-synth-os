@@ -14,6 +14,7 @@ def patch(path, edits):
     p.write_text(s)
 shutil.copyfile(Path(__file__).with_name('vintage_meter.h'),root/'firmware/hardware/dream_vintage_meter.h')
 shutil.copyfile(Path(__file__).with_name('dream_logo.h'),root/'firmware/hardware/dream_logo.h')
+shutil.copyfile(Path(__file__).with_name('sas_logo.h'),root/'firmware/hardware/sas_logo.h')
 (root/'firmware/hardware/dream_boot.h').write_text(Path(__file__).with_name('dream_boot.h').read_text().replace('"vintage_meter.h"','"dream_vintage_meter.h"'))
 patch('firmware/hardware/m8_screen.h',[
 ('#include "wordmark.h"', '#include "wordmark.h"\n#include "dream_logo.h"\n#include "dream_vintage_meter.h"'),
