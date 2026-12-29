@@ -11,6 +11,7 @@ import {readLibrary,upgradeLLP,pages6} from "../../web/lib6.js";
 import {makeLLB,parseLLB} from "../../web/preset-banks.js";
 import {inspect,makePack,parsePack} from "../../web/sound-pack.js";
 import {sha256hex} from "../../web/pxpkg.js";
+import {overlayFixture} from "./overlay-fixture.mjs";
 
 const [presetFile,out,physicalInput,physicalOutput]=process.argv.slice(2);
 assert(presetFile && out,"Usage: node qualify-bank.mjs presets.json diagnostics");
@@ -65,6 +66,7 @@ const raw=new Uint8Array(1048576).fill(255);
 // Mark known protected sectors, using only synthetic bytes.
 const protectedSectors=[0,1,2,3,163,165,186,187,188,189,190,223,230,238,239,253,254,255];
 for(const s of protectedSectors)raw[s*4096+47]=s;
+console.log("Qualifying blank synthetic LIB6 library");
 const result=seedFactory(raw,images,specs);
 const readback=readLibrary(result.target,"LIB6"), bank=readback.banks[1];
 assert.equal(bank.name,"DREAM SYNTH");assert.equal(readback.active,2);
@@ -88,16 +90,17 @@ let physicalFixtureSeeded=false;
 assert.equal(Boolean(physicalInput),Boolean(physicalOutput));
 if(physicalInput){
   // Inputs and outputs are emulator-generated fixtures only, in runner temp.
+  console.log("Overlaying qualified LIB6 sectors onto emulator NOR");
   const base=new Uint8Array(read(physicalInput));
-  const seeded=seedFactory(base,images,specs);
-  assert.deepEqual(seeded.target.slice(0,0x54000),base.slice(0,0x54000));
-  for(const s of protectedSectors)
-    assert.deepEqual(seeded.target.slice(s*4096,(s+1)*4096),base.slice(s*4096,(s+1)*4096));
-  const physicalBank=readLibrary(seeded.target,"LIB6");
+  // Do not call factoryLibrary(base): its migration encoder erases LIB5
+  // pages, including sectors occupied by the Legacy application.
+  const seeded=overlayFixture(base,result.target,pages6,protectedSectors);
+  const physicalBank=readLibrary(seeded,"LIB6");
   assert.equal(physicalBank.active,2);
   assert.deepEqual(physicalBank.banks[1].positions,bank.positions);
   for(const [id,file] of images)assert.deepEqual(physicalBank.files.get("0/"+id).file,file);
-  write(physicalOutput,seeded.target);
+  write(physicalOutput,seeded);
+  console.log("Emulator NOR library readback verified; application and non-LIB6 sectors preserved");
   physicalFixtureSeeded=true;
 }
 const report={physicalFixtureSeeded,dmaFrames:32,qualification:"synthetic-library-only",moduleCount:images.size,presetCount:specs.length,

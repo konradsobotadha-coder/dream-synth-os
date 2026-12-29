@@ -54,9 +54,10 @@ jobs:
       - name: Compile desktop presets and round-trip native LIB6 bank
         run: |
           mkdir -p compute/hardware/legacy compute/desktop/glassynth diagnostics
-          cp hardware/legacy/{export-presets.c,qualify-bank.mjs,qualify-dma.py,qualify-runtime.py} compute/hardware/legacy/
+          cp hardware/legacy/{export-presets.c,qualify-bank.mjs,overlay-fixture.mjs,test-overlay-fixture.mjs,qualify-dma.py,qualify-runtime.py} compute/hardware/legacy/
           cp desktop/glassynth/factory-seed.mjs compute/desktop/glassynth/
           cd compute
+          node hardware/legacy/test-overlay-fixture.mjs
           cc -std=c11 -O2 hardware/legacy/export-presets.c -lm -o /tmp/dream-presets
           /tmp/dream-presets > /tmp/dream-presets.json
           package="$(python3 tools/build_artifacts.py build/m12-unified)"

@@ -71,3 +71,9 @@ chord toggling HOLD, then measures held and released PCM for Bowed Swell Pad.
 The only instrumentation change adds a watch for the first native parameter
 byte to the simulator, not the firmware. These checks are experimental until
 the CI report passes; no real device is touched.
+
+The emulator NOR is provisioned only by copying the 150 exact LIB6 sectors
+from the independently validated synthetic library. The legacy migration
+encoder must not be run on the bootable fixture: LIB5's old sector map overlaps
+the application. All other sectors (including panel settings at 154) are
+checked byte-for-byte unchanged. No updater or physical flash is involved.
