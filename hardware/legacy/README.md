@@ -42,3 +42,23 @@ or firmware installer.
    hardware sound parity or claim this is a flash-ready release.
 
 No change to the desktop DSP, presets or validated desktop build branch.
+
+## Integrated library candidate (offline)
+
+The qualification job now exports the nine-by-33 preset matrix directly from
+the same C header used in AU/VST3. The native module metadata must match each
+of the 36 existing per-effect preset rows. Each complete graph follows the
+desktop order: chosen synth, Freeze, chorus, delay, reverb. Both synth engines
+are included in the library, but only one is instantiated in a preset.
+The on/off parameter coordinates are preserved. The test compiles these
+graphs with the upstream descriptor-driven preset compiler, writes a
+synthetic LIB6 image in memory, checks every bank row and module on readback,
+round-trips an in-memory COMPUTE sound pack, and reports physical storage
+page usage and the native LLFX state sizes. No real backup enters CI.
+
+A separate strict COMPUMULATOR screen uses synthetic electrical test tones
+and checks one reference preset per engine, with/without Freeze, at
+360 MHz / 32 frames. This is diagnostic only: a pass is not equivalent to
+proof of physical real-time behavior. A failure is an explicit release
+blocker, and the engineering reports remain available even if it fails.
+No flashable image, pack, or test audio is published.
