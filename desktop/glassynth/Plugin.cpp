@@ -17,6 +17,7 @@ static int bp_max(int i){if(i==BP_BODY)return 4;if(i==BP_SHAPE)return 63;return 
 #include <atomic>
 #include "PanelModel.h"
 #include "VintagePanel.h"
+#include "../../dream-panel/dream_logo.h"
 #include "BinaryData.h"
 
 class GlassProcessor : public juce::AudioProcessor {
@@ -132,7 +133,7 @@ private:
 
 namespace {
 const auto black=juce::Colour(0xff15171a),lcd=juce::Colour(vintage::lcd),body=juce::Colour(vintage::graphite),
-           blue=juce::Colour(vintage::amber),ice=juce::Colour(0xffd5aa64),muted=juce::Colour(0xffa5aa9d),
+           blue=juce::Colour(vintage::amber),ice=juce::Colour(vintage::lcd),muted=juce::Colour(0xffa5aa9d),
            edge=juce::Colour(0xff555951),white=juce::Colour(0xffe5e3d9),ink=juce::Colour(vintage::ink),
            lcdTrack=juce::Colour(vintage::track);
 class HardwareLook final : public juce::LookAndFeel_V4 {
@@ -165,8 +166,8 @@ public:
         arc(start,end,edge);arc(start,angle,slider.isEnabled()?blue:muted);
         auto inner=r.reduced(11.f);
         g.setColour(black);g.fillEllipse(inner.expanded(2.f));
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff495361),inner.getX(),inner.getY(),juce::Colour(0xff141922),inner.getRight(),inner.getBottom(),false));
-        g.fillEllipse(inner);g.setColour(juce::Colour(0xff526071));g.drawEllipse(inner,1.3f);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff414342),inner.getX(),inner.getY(),juce::Colour(0xff191b1a),inner.getRight(),inner.getBottom(),false));
+        g.fillEllipse(inner);g.setColour(juce::Colour(0xff555951));g.drawEllipse(inner,1.3f);
         const float dx=std::sin(angle),dy=-std::cos(angle), ir=inner.getWidth()*.5f;
         g.setColour(slider.isEnabled()?ice:muted);
         g.drawLine(c.x+dx*ir*.56f,c.y+dy*ir*.56f,c.x+dx*ir*.88f,c.y+dy*ir*.88f,3.0f);
@@ -210,7 +211,25 @@ public:
             }
             refreshRows();repaint();
         };
-        for(auto* b:{&paraPush,&prev,&next,&importButton,&exportButton})addAndMakeVisible(*b);
+        for(auto* b:{&paraPush,&prev,&next,&importButton,&exportButton,&syncButton,&holdButton})addAndMakeVisible(*b);
+        syncButton.setEnabled(false);syncButton.setTooltip("Direct hardware sync is not available; export/import JSON presets.");
+        for(int i=0;i<advancedCount;i++){
+            auto& a=advancedSliders[i];const int param=advancedParams[i];
+            a.setName(bp_names[param]);a.setSliderStyle(juce::Slider::LinearHorizontal);
+            a.setRange(0,bp_max(param),1);a.setTextBoxStyle(juce::Slider::TextBoxRight,true,95,24);
+            a.setColour(juce::Slider::trackColourId,lcd);
+            a.setColour(juce::Slider::thumbColourId,lcd);
+            a.setColour(juce::Slider::textBoxTextColourId,white);
+            a.setColour(juce::Slider::textBoxBackgroundColourId,black);
+            a.setTextBoxIsEditable(false);
+            a.textFromValueFunction=[param](double v){return parameterText(param,v);};
+            a.onDragStart=[this,i,param]{beginGesture(advancedGestures[i],param);};
+            a.onDragEnd=[this,i]{finishGesture(advancedGestures[i]);};
+            a.onValueChange=[this,i,param]{editParam(param,(int)advancedSliders[i].getValue(),advancedGestures[i]);};
+            addAndMakeVisible(a);
+        }
+        holdButton.setClickingTogglesState(true);
+        holdButton.onClick=[this]{int gesture=-1;editParam(BP_FREEZE_ON,holdButton.getToggleState()?1:0,gesture);};
         paraPush.onClick=[this]{
             if(model.page==panel::Home){load(model.pending);return;}
             if(model.canEdit()){finishGesture(paraGesture);model.push();syncPara();refreshRows();repaint();}
@@ -220,64 +239,95 @@ public:
         importButton.onClick=[this]{choose(false);};exportButton.onClick=[this]{choose(true);};
         status.setColour(juce::Label::textColourId,muted);status.setJustificationType(juce::Justification::centredLeft);
         status.setText("BOWED  /  BODY + FREEZE  /  native DSP prototype",juce::dontSendNotification);addAndMakeVisible(status);
-        setSize(760,548);go(panel::Home);startTimerHz(30);
+        setSize(920,744);go(panel::Home);refreshAdvanced();startTimerHz(30);
     }
     ~GlassEditor() override {
         stopTimer();endAllGestures();chooser.reset();setLookAndFeel(nullptr);
     }
     void paint(juce::Graphics& g) override {
         g.fillAll(black);
-        g.setColour(body);g.fillRoundedRectangle(8.f,8.f,744.f,532.f,18.f);
-        g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,744.f,532.f,18.f,1.f);
-        write(g,"DREAM SYNTH OS",24,24,370,30,25.f,white,true);
-        write(g,"ALPHA 0.5.0",510,24,221,30,13.f,muted,false,juce::Justification::centredRight);
-        g.setColour(black);g.fillRoundedRectangle(139.f,65.f,482.f,300.f,10.f);
-        g.setColour(lcd);g.fillRoundedRectangle(146.f,72.f,468.f,286.f,7.f);
-        g.setColour(edge);g.drawRoundedRectangle(146.f,72.f,468.f,286.f,7.f,1.f);
+        g.setColour(body);g.fillRoundedRectangle(8.f,8.f,904.f,728.f,12.f);
+        g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,904.f,728.f,12.f,1.f);
+        drawLogo(g,26,23,3);
+        write(g,"ALPHA 0.5.1",244,25,145,24,12.f,muted);
+        g.setColour(edge);g.drawHorizontalLine(64,24,896);
+        g.setColour(black);g.fillRoundedRectangle(173.f,79.f,574.f,264.f,10.f);
+        g.setColour(lcd);g.fillRoundedRectangle(181.f,87.f,558.f,248.f,5.f);
+        g.setColour(edge);g.drawRoundedRectangle(181.f,87.f,558.f,248.f,5.f,1.f);
         const auto active=processor.getCurrentProgram();
         const auto code=juce::String("P0")+juce::String(active+1)+(processor.factoryUnchanged()?"":" *");
-        write(g,juce::String(panel::titles[model.page]),164,87,253,23,17.f,ink,true);
-        write(g,code,486,87,110,23,15.f,ink,false,juce::Justification::centredRight);
-        g.setColour(ink.withAlpha(.65f));g.drawHorizontalLine(119,163.f,597.f);g.drawHorizontalLine(319,163.f,597.f);
+        write(g,juce::String(panel::titles[model.page]),198,95,335,23,17.f,ink,true);
+        write(g,code,608,95,110,23,15.f,ink,false,juce::Justification::centredRight);
+        g.setColour(ink.withAlpha(.65f));g.drawHorizontalLine(120,198.f,722.f);
         if(model.page==panel::Home){
-            write(g,processor.parameter(BP_MODE).get()==BP_HARMONIC?"HARMONIC SYNTH":"BOWED STRINGS",164,125,432,22,12.f,ink,true);
-            write(g,juce::String(programNames[active]).toUpperCase(),164,146,432,40,28.f,ink,true);
+            write(g,processor.parameter(BP_MODE).get()==BP_HARMONIC?"HARMONIC SYNTH":"BOWED STRINGS",198,128,524,22,16.f,ink,true);
+            g.setColour(ink);g.fillRect(198,154,524,39);
+            write(g,juce::String(programNames[active]).toUpperCase(),206,155,508,37,29.f,lcd,true);
             const char* blocks[]={"SYN","MOD","DLY","REV"};
             for(int i=0;i<4;i++){
-                const int x=164+i*111;
+                const int x=198+i*133;
                 const bool enabled=i==0||(i==1&&processor.parameter(BP_CH_ON).get())||(i==2&&processor.parameter(BP_DL_ON).get())||(i==3&&processor.parameter(BP_RV_ON).get());
-                g.setColour(enabled?ink:lcdTrack);
-                g.fillRoundedRectangle((float)x,192.f,101.f,43.f,5.f);
-                write(g,blocks[i],x,193,101,22,15.f,enabled?lcd:ink,true,juce::Justification::centred);
-                write(g,enabled?"ON":"OFF",x,213,101,20,12.f,enabled?lcd:ink,false,juce::Justification::centred);
+                g.setColour(enabled?ink:lcdTrack);g.fillRoundedRectangle((float)x,201.f,125.f,33.f,3.f);
+                write(g,juce::String(blocks[i])+(enabled?" ON":" OFF"),x,201,125,33,13.f,enabled?lcd:ink,true,juce::Justification::centred);
             }
-            meter(g,"IN",heldInput,246);meter(g,"OUT",heldOutput,270);
-            write(g,juce::String("SELECT: ")+programNames[model.pending],164,295,432,20,15.f,ink);
-            write(g,"PARA: SELECT  /  PUSH: LOAD",164,327,432,21,12.f,ink);
-        } else if(!model.canEdit()){
-            write(g,"NOT INSTALLED IN ALPHA",164,166,432,42,24.f,ink,true);
-            write(g,"Use your external pedal or DAW effect.",164,211,432,31,16.f,ink);
-            write(g,"NO DSP IN THIS BLOCK",164,327,432,21,12.f,ink);
-        } else {
-            write(g,model.editing?"PARA: VALUE  /  PUSH: OK":"PARA: SELECT  /  PUSH: EDIT",164,327,432,21,12.f,ink);
+            meter(g,"IN",heldInput,244);meter(g,"OUT",heldOutput,266);
+            write(g,juce::String("SELECT: ")+programNames[model.pending],198,288,524,18,14.f,ink);
+            write(g,"PARA: SELECT  /  PUSH: LOAD",198,309,524,18,12.f,ink);
+        }else{
+            write(g,model.editing?"PARA: VALUE  /  PUSH: OK":"PARA: SELECT  /  PUSH: EDIT",198,309,524,18,12.f,ink);
         }
-        write(g,"MASTER",24,235,104,23,14.f,muted,true,juce::Justification::centred);
-        write(g,juce::String(processor.parameter(GS_LEVEL).get())+"%",24,258,104,24,20.f,white,true,juce::Justification::centred);
-        write(g,"PARA",632,235,104,23,14.f,muted,true,juce::Justification::centred);
-        for(int i=0;i<panel::pageCount;i++)
-            write(g,panel::subtitles[i],20+i*72,415,72,19,12.f,i==model.page?ice:muted,false,juce::Justification::centred);
-        write(g,"PRESET NAVIGATION",240,452,280,18,11.f,muted,true,juce::Justification::centred);
+        write(g,"MASTER",25,94,133,25,15.f,white,true,juce::Justification::centred);
+        write(g,juce::String(processor.parameter(GS_LEVEL).get())+"%",25,242,133,24,18.f,white,true,juce::Justification::centred);
+        write(g,"PARA",762,94,133,25,15.f,white,true,juce::Justification::centred);
+        for(int i=0;i<7;i++)write(g,panel::subtitles[i],25+i*125,397,120,18,11.f,i==model.page?lcd:muted,false,juce::Justification::centred);
+        // Desktop only: always-visible direct controls and a parameter illustration.
+        g.setColour(black);g.fillRoundedRectangle(25.f,466.f,870.f,214.f,7.f);
+        g.setColour(edge);g.drawRoundedRectangle(25.f,466.f,870.f,214.f,7.f,1.f);
+        write(g,"ENVELOPE",42,476,278,22,15.f,white,true);
+        g.setColour(edge);g.drawRect(42,504,298,151);
+        const float attack=sx_attack_ms(processor.parameter(GS_ATTACK).get()*.01f);
+        const float release=sx_release_ms(processor.parameter(GS_RELEASE).get()*.01f);
+        const float total=attack+release+200.f;
+        const float a=juce::jlimit(10.f,248.f,280.f*attack/total);
+        const float r=juce::jlimit(10.f,280.f-a,280.f*release/total);
+        const float x=48.f,y=647.f,top=516.f;
+        juce::Path envelope;envelope.startNewSubPath(x,y);
+        for(int k=1;k<=32;k++){float t=k/32.f;envelope.lineTo(x+a*t,y-(y-top)*(t*t*(3.f-2.f*t)));}
+        const float end=x+280.f-r;
+        envelope.lineTo(end,top);
+        for(int k=1;k<=40;k++){float t=k/40.f;envelope.lineTo(end+r*t,top+(y-top)*(1.f-(1.f-t)*(1.f-t)));}
+        g.setColour(lcd);g.strokePath(envelope,juce::PathStrokeType(2.f));
+        write(g,"ATTACK / RELEASE",42,656,298,16,10.f,muted);
+        for(int i=0;i<advancedCount;i++)write(g,advancedLabels[i],365,476+i*27,164,26,12.f,white,true);
+        write(g,"FREEZE / HOLD",365,476+advancedCount*27,164,26,12.f,white,true);
     }
     void resized() override {
-        master.setBounds(19,123,114,114);para.setBounds(627,123,114,114);
-        paraPush.setBounds(641,265,87,32);
-        for(int i=0;i<panel::pageCount;i++)tabs[i].setBounds(21+i*72,381,68,34);
-        for(int i=0;i<4;i++){rowButtons[i].setBounds(164,132+i*43,145,35);rowSliders[i].setBounds(320,132+i*43,275,35);}
-        prev.setBounds(24,449,150,43);next.setBounds(586,449,150,43);
-        importButton.setBounds(202,474,167,34);exportButton.setBounds(391,474,167,34);
-        status.setBounds(24,513,712,19);
+        master.setBounds(27,119,130,130);para.setBounds(763,119,130,130);
+        paraPush.setBounds(779,270,99,32);
+        importButton.setBounds(584,23,94,30);exportButton.setBounds(686,23,94,30);syncButton.setBounds(788,23,106,30);
+        for(int i=0;i<7;i++)tabs[i].setBounds(25+i*125,351,120,42);
+        for(int i=7;i<panel::pageCount;i++)tabs[i].setBounds(244+(i-7)*145,421,140,34);
+        for(int i=0;i<4;i++){rowButtons[i].setBounds(198,132+i*42,170,34);rowSliders[i].setBounds(378,132+i*42,344,34);}
+        for(int i=0;i<advancedCount;i++)advancedSliders[i].setBounds(529,476+i*27,348,26);
+        holdButton.setBounds(529,476+advancedCount*27,348,25);
+        prev.setBounds(25,690,178,34);next.setBounds(717,690,178,34);status.setBounds(216,690,489,34);
     }
 private:
+    static constexpr int advancedCount=6;
+    static constexpr int advancedParams[advancedCount]={GS_ATTACK,GS_RELEASE,BP_SENS,BP_FOCUS,BP_SHAPE,BP_BODY};
+    static constexpr const char* advancedLabels[advancedCount]={"ATTACK","RELEASE","SENSITIVITY","LOW END FOCUS","HARMONIC SHAPE","BODY MODEL"};
+    static juce::String parameterText(int param,double v){
+        if(param==GS_ATTACK)return juce::String((int)(sx_attack_ms((float)v*.01f)+.5f))+" ms";
+        if(param==GS_RELEASE)return juce::String((int)(sx_release_ms((float)v*.01f)+.5f))+" ms";
+        if(param==BP_BODY){const char* names[]={"OFF","STRINGS","GLASS","REED","VELVET"};return names[juce::jlimit(0,4,(int)v)];}
+        if(param==BP_SHAPE)return juce::String((int)(100*v/63.+.5))+"%";
+        return juce::String((int)v)+"%";
+    }
+    void drawLogo(juce::Graphics& g,int x,int y,int scale){
+        g.setColour(lcd);
+        for(unsigned l=0;l<DREAM_LOGO_LETTERS;l++)for(unsigned row=0;row<DREAM_GLYPH_H;row++)for(unsigned col=0;col<DREAM_GLYPH_W;col++)
+            if(dream_logo_pixel(l,col,row))g.fillRect(x+(int)(l*DREAM_GLYPH_STEP+col)*scale,y+(int)row*scale,scale-1,scale-1);
+    }
     void write(juce::Graphics& g,const juce::String& text,int x,int y,int w,int h,float size,juce::Colour colour,bool bold=false,juce::Justification j=juce::Justification::centredLeft){
         g.setColour(colour);
         if((colour==ink||colour==lcd)&&lcdFace!=nullptr)
@@ -286,11 +336,11 @@ private:
         g.drawFittedText(text,x,y,w,h,j,1);
     }
     void meter(juce::Graphics& g,const char* label,float peak,int y){
-        write(g,label,164,y,34,15,12.f,ink,true);
+        write(g,label,198,y,34,15,12.f,ink,true);
         const int n=vintage::segments(peak);
         for(int i=0;i<16;++i){
             g.setColour(i<n?(i==15?juce::Colour(0xff995724):ink):lcdTrack);
-            g.fillRect(204+i*24,y+3,21,10);
+            g.fillRect(240+i*30,y+3,27,10);
         }
     }
     float heldInput=0.f,heldOutput=0.f;
@@ -314,7 +364,7 @@ private:
     void beginGesture(int& slot,int param){finishGesture(slot);if(param>=0){slot=param;processor.parameter(param).beginChangeGesture();}}
     void finishGesture(int& slot){if(slot>=0){processor.parameter(slot).endChangeGesture();slot=-1;}}
     void beginRowGesture(int i){selectRow(i);beginGesture(rowGesture[i],rowIndex(i));}
-    void endAllGestures(){finishGesture(masterGesture);finishGesture(paraGesture);for(auto& i:rowGesture)finishGesture(i);}
+    void endAllGestures(){finishGesture(masterGesture);finishGesture(paraGesture);for(auto& i:rowGesture)finishGesture(i);for(auto& i:advancedGestures)finishGesture(i);}
     void selectRow(int i){finishGesture(paraGesture);model.select(i);syncPara();refreshRows();repaint();}
     void load(int i){endAllGestures();processor.setCurrentProgram(panel::wrapPreset(i));go(panel::Home);}
     void go(panel::Page page){
@@ -362,7 +412,12 @@ private:
         heldOutput=vintage::decay(heldOutput,processor.takeOutputPeak());
         if(!master.isMouseButtonDown())master.setValue(processor.parameter(GS_LEVEL).get(),juce::dontSendNotification);
         if(model.editing&&model.canEdit()&&!para.isMouseButtonDown())para.setValue(processor.parameter(model.parameter()).get(),juce::dontSendNotification);
-        refreshRows();repaint();
+        refreshRows();refreshAdvanced();repaint();
+    }
+    void refreshAdvanced(){
+        for(int i=0;i<advancedCount;i++)if(!advancedSliders[i].isMouseButtonDown())advancedSliders[i].setValue(processor.parameter(advancedParams[i]).get(),juce::dontSendNotification);
+        const bool hold=processor.parameter(BP_FREEZE_ON).get()!=0;
+        holdButton.setToggleState(hold,juce::dontSendNotification);holdButton.setButtonText(hold?"ON / FROZEN":"OFF / LIVE");
     }
     void choose(bool save){
         chooser=std::make_unique<juce::FileChooser>(save?"Export preset":"Import preset",juce::File{},"*.json");
@@ -380,9 +435,11 @@ private:
     std::array<juce::TextButton,4> rowButtons;
     std::array<juce::Slider,4> rowSliders;
     juce::Slider master,para;
-    juce::TextButton paraPush{"LOAD"},prev{"< PREV"},next{"NEXT >"},importButton{"Import JSON"},exportButton{"Export JSON"};
+    std::array<juce::Slider,advancedCount> advancedSliders;
+    juce::TextButton paraPush{"LOAD"},prev{"< PREV"},next{"NEXT >"},importButton{"IMPORT"},exportButton{"EXPORT"},syncButton{"SYNC"},holdButton{"OFF / LIVE"};
     juce::Label status;std::unique_ptr<juce::FileChooser> chooser;
     int masterGesture=-1,paraGesture=-1;std::array<int,4> rowGesture{{-1,-1,-1,-1}};
+    std::array<int,advancedCount> advancedGestures{{-1,-1,-1,-1,-1,-1}};
 };
 juce::AudioProcessorEditor* GlassProcessor::createEditor(){return new GlassEditor(*this);}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new GlassProcessor();}

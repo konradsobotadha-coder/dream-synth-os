@@ -27,3 +27,6 @@ The native pedal build requires the separate COMPUTE repository and its pinned t
 ## License and credits
 
 The Dream Synth OS source is licensed under [GPL-3.0-only](LICENSE). You may use, study, modify and redistribute it in accordance with the license, including its source obligations for redistribution. See [NOTICE.md](NOTICE.md) for upstream dependencies and scope. No recordings or third-party music are distributed here. This independent project is not an official product of COMPUTE, Roland or M-VAVE.
+
+## Alpha 0.5.1 — Retro LCD Edition
+The desktop editor uses the shared yellow-green pixel wordmark, seven physical-layout navigation keys, dedicated Filter/Body/Hold tabs, direct articulation/shape/body controls, a parameter envelope illustration, and a Freeze toggle. JSON preset interchange and all DSP parameter IDs remain unchanged. Direct one-click USB sync is not implemented (SYNC is disabled). The BlackBox overlay retains the original case and controls and adds the branded boot animation. Firmware CI produces engineering diagnostics and source, not a verified stock-flash installer. The native macOS AU build is on CircleCI and the Windows VST3 build uses GitHub Actions.

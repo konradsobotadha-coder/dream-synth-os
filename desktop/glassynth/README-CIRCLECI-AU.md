@@ -1,14 +1,14 @@
 # Native macOS full validation — CircleCI
 
-Alpha 0.5.0 uses the same native Apple Silicon M4 Pro / Xcode 26.4.1
+Alpha 0.5.1 uses the same native Apple Silicon M4 Pro / Xcode 26.4.1
 runner previously used for the build-only fallback. Only arm64 AUv2 is
 built, targeting macOS 12.0. No Intel plug-in or VST3 for Mac is built.
 The public GitHub repository supplies the source; its desktop Actions
-workflow ignores this dedicated branch.
+workflow skips its macOS job on this dedicated branch; Windows and firmware CI still run.
 
 ## Running
 
-Select branch alpha-0.5.0-au-circleci in the existing connected CircleCI
+Select branch alpha-0.5.1-retro-lcd in the existing connected CircleCI
 project. This configuration uses the existing job and does not change
 billing or request a paid plan. Actual execution depends on the
 organization's resource eligibility and available credits.
@@ -18,12 +18,12 @@ The workflow checks:
 - Native arm64 executable and CoreAudio component identity (aufx/GsYn/Glss).
 - CTest independent DSP, panel, stress, envelope, body and Freeze regressions.
 - Preset bridge round-trip.
-- Ad-hoc signature and freshly installed AU registration.
+- Ad-hoc signature and freshly installed AU validation by its exact component identity. Native validators are bounded so a CoreAudio stall fails clearly instead of waiting indefinitely.
 - Apple auval; JUCE host scan, editor, input/audio/state and processing.
 - Tracktion pluginval v1.0.4 strictness level 5.
 
 Validation logs are retained even on failure. Only after every check
 passes does the job move the archive into the published artifact path
-Dream-Synth-0.5.0-macOS-arm64-AU.zip. It is not notarized. Unzip and install
+Dream-Synth-0.5.1-macOS-arm64-AU.zip. It is not notarized. Unzip and install
 the .component under ~/Library/Audio/Plug-Ins/Components. Compatibility
 with older macOS/individual DAWs still requires testing on those systems.

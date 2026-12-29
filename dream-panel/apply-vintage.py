@@ -13,6 +13,20 @@ def patch(path, edits):
         s=s.replace(before,after,1)
     p.write_text(s)
 shutil.copyfile(Path(__file__).with_name('vintage_meter.h'),root/'firmware/hardware/dream_vintage_meter.h')
+shutil.copyfile(Path(__file__).with_name('dream_logo.h'),root/'firmware/hardware/dream_logo.h')
+(root/'firmware/hardware/dream_boot.h').write_text(Path(__file__).with_name('dream_boot.h').read_text().replace('"vintage_meter.h"','"dream_vintage_meter.h"'))
+patch('firmware/hardware/m8_screen.h',[
+('#include "wordmark.h"', '#include "wordmark.h"\n#include "dream_logo.h"\n#include "dream_vintage_meter.h"'),
+('static unsigned startup_step(unsigned elapsed,unsigned previous)\n{\n    unsigned phase=elapsed/160;\n    if (phase>7) phase=7;\n    if (phase==previous) return phase;\n    // Each Pono glyph spans three bitmap columns followed by one separator.\n    if (previous<7) wordmark_strip(previous*4*LOGO_SCALE,3*LOGO_SCALE,COMPUTE_YELLOW);\n    if (phase<7) wordmark_strip(phase*4*LOGO_SCALE,3*LOGO_SCALE,WHT);\n    leds_write((uint8_t)~(phase<7 ? 1u<<phase : 127u));\n    return phase;\n}', '''#include "dream_boot.h"
+static unsigned startup_step(unsigned elapsed,unsigned previous)
+{
+    return dream_startup_step(elapsed,previous);
+}''')
+])
+patch('firmware/core/compute.c',[
+('        wordmark_strip(0,LOGO_W,COMPUTE_YELLOW);','        dream_boot_logo();')
+])
+
 patch('firmware/core/m3_audio.h',[
 ('static void m3_slice(Master *m, const int32_t *rx, int32_t *tx, unsigned words)', '''#if COMPUTE_M7
 #include "dream_vintage_meter.h"

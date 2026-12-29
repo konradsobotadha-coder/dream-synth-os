@@ -22,6 +22,10 @@ jobs:
         run: |
           cc -std=c11 -Wall -Wextra -Werror dream-panel/test-vintage-meter.c -o /tmp/test-meter
           /tmp/test-meter
+          cc -std=c11 -Wall -Wextra -Werror dream-panel/test-dream-logo.c -o /tmp/test-logo
+          /tmp/test-logo
+          cc -std=c11 -Wall -Wextra -Werror dream-panel/test-dream-boot.c -o /tmp/test-boot
+          /tmp/test-boot
           cc -std=c11 -Wall -Wextra -Werror dream-panel/test-freeze-gesture.c -o /tmp/test-freeze-gesture
           /tmp/test-freeze-gesture
           cc -std=c11 -Wall -Wextra -Werror dream-panel/test-tuner-gesture.c -o /tmp/test-tuner-gesture
@@ -44,9 +48,10 @@ jobs:
           python3 tests/package.py build/m12-modern
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Vintage-BlackBox-0.5.0-engineering-only
+          name: Dream-Vintage-BlackBox-0.5.1-engineering-only
           # Never publish flashable images until hardware and stock migration are validated.
           path: |
+            dream-panel/
             compute/build/m12-unified/compute.map
             compute/build/m12-unified/app-sections.txt
             compute/build/m12-unified/manifest.json

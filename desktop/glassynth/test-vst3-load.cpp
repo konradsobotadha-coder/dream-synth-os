@@ -65,7 +65,7 @@ int main(int argc,char** argv){
         require(p->hasEditor(),"missing editor");
         {
             std::unique_ptr<juce::AudioProcessorEditor> editor(p->createEditorAndMakeActive());
-            require(editor&&editor->getWidth()>0&&editor->getHeight()>0,"editor construction failed");
+            require(editor&&editor->getWidth()>=900&&editor->getHeight()>=700,"retro editor construction or dimensions failed");
             editor->addToDesktop(0);editor->setVisible(true);
             juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
             editor->setVisible(false);editor->removeFromDesktop();

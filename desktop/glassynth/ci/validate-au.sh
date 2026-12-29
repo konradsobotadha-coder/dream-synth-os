@@ -6,7 +6,7 @@ set -euo pipefail
 build_dir="${1:-build}"
 temp_dir="${2:?pass a temporary directory}"
 bundle="$build_dir/Glassynth_artefacts/Release/AU/Dream Synth.component"
-archive="Dream-Synth-0.5.0-macOS-arm64-AU.zip"
+archive="Dream-Synth-0.5.1-macOS-arm64-AU.zip"
 component_dir="$HOME/Library/Audio/Plug-Ins/Components"
 installed="$component_dir/Dream Synth.component"
 mkdir -p validation "$temp_dir/pluginval" "$component_dir"
@@ -29,27 +29,37 @@ fi
 ditto -x -k "$archive" "$component_dir"
 codesign --verify --deep --strict "$installed"
 test "$(lipo -archs "$installed/Contents/MacOS/$exe")" = arm64
-registered=0
-for attempt in {1..10}; do
-    auval -a > validation/au-list.log 2>&1 || true
-    if grep -Eq 'aufx[[:space:]]+GsYn[[:space:]]+Glss' validation/au-list.log; then
-        registered=1
-        break
-    fi
-    sleep 3
-done
-if [[ "$registered" != 1 ]]; then
-    cat validation/au-list.log
-    echo "AU was not registered by CoreAudio" >&2
-    exit 1
-fi
-auval -v aufx GsYn Glss 2>&1 | tee validation/auval.log
+# Bound native validators so a stalled AudioComponentRegistrar cannot burn
+# a whole runner allocation. Validate the specific AU, not every installed AU.
+bounded() {
+    python3 - "$@" <<'PYCODE'
+import os, signal, subprocess, sys
+timeout=float(sys.argv[1])
+command=sys.argv[2:]
+print("Running:", " ".join(command), flush=True)
+p=subprocess.Popen(command, start_new_session=True)
+try:
+    code=p.wait(timeout=timeout)
+except subprocess.TimeoutExpired:
+    print("TIMEOUT after", timeout, "seconds:", command[0], file=sys.stderr, flush=True)
+    os.killpg(p.pid, signal.SIGTERM)
+    try: p.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+    code=124
+sys.exit(code if code>=0 else 128-code)
+PYCODE
+}
+echo "Installed arm64 AU at $installed; validating specific component."
+bounded 180 auval -v aufx GsYn Glss 2>&1 | tee validation/auval.log
 grep -q 'AU VALIDATION SUCCEEDED' validation/auval.log
-ctest --test-dir "$build_dir" -C Release --output-on-failure --no-tests=error -R '^dream-au-smoke$' 2>&1 | tee validation/host-smoke.log
-curl --fail --location --retry 3 "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip" -o "$temp_dir/pluginval.zip"
+echo "CoreAudio validation passed; loading AU through JUCE host."
+bounded 180 ctest --test-dir "$build_dir" -C Release --output-on-failure --no-tests=error -R '^dream-au-smoke$' 2>&1 | tee validation/host-smoke.log
+curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip" -o "$temp_dir/pluginval.zip"
 ditto -x -k "$temp_dir/pluginval.zip" "$temp_dir/pluginval"
 validator="$temp_dir/pluginval/pluginval.app/Contents/MacOS/pluginval"
 test -x "$validator"
 lipo -verify_arch arm64 "$validator"
-"$validator" --validate-in-process --strictness-level 5 --output-dir "$PWD/validation" "$installed" 2>&1 | tee validation/pluginval-console.log
+bounded 300 "$validator" --validate-in-process --strictness-level 5 --output-dir "$PWD/validation" "$installed" 2>&1 | tee validation/pluginval-console.log
 grep -Eq '^[[:space:]]*SUCCESS[[:space:]]*$' validation/pluginval-console.log
