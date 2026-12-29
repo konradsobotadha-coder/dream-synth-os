@@ -42,7 +42,12 @@ def rms(samples,a,b):
 def run(name,frames,stop,events,transitions,executions):
     source=scratch/(name+".wav")
     input_wave(source,frames,stop)
-    script={"dma":32,"modules":[p for p in modules if name!="freeze-active" or not p.endswith("bowed-harmonic.llfx")],"events":events,"transitions":transitions,
+    # Initial executable ranges only contain the boot preset's Pad engine.
+    # Harmonic is in the resident library and must be sampled after a recall.
+    boot_modules=[p for p in modules if not p.endswith("bowed-harmonic.llfx")]
+    alternates=[p for p in modules if p.endswith("bowed-harmonic.llfx")]
+    script={"dma":32,"modules":boot_modules,"library_modules":alternates,
+            "events":events,"transitions":transitions,
             "allow_dma_gap_frames":500,"require_execution":executions}
     scenario=scratch/(name+".json")
     scenario.write_text(json.dumps(script))
@@ -63,7 +68,8 @@ def run(name,frames,stop,events,transitions,executions):
     result={"name":name,"exit":status,"passed":status==0 and rep.get("mode")=="strict"
             and not rep.get("failure") and not rep.get("diagnostics")
             and rep.get("minimum_slack_us",0)>0 and rep.get("peak_pcm24",0)>1000
-            and rep.get("last_dma_frames")==32 and len(checks)==sum("expect" in e for e in events),
+            and rep.get("last_dma_frames")==32 and rep.get("late_blocks")==0
+            and rep.get("overwritten_blocks")==0 and len(checks)==sum("expect" in e for e in events),
             "checks":checks,"diagnostics":rep.get("diagnostics"),"failure":rep.get("failure"),
             "minimumSlackUs":rep.get("minimum_slack_us"),"cpu0IrqPercent":rep.get("cpu0_irq_percent"),
             "lateBlocks":rep.get("late_blocks"),"overwrittenBlocks":rep.get("overwritten_blocks")}
@@ -80,12 +86,13 @@ for index in range(1,9):
 switch,_=run("bank-switch",88000,88000,events,transitions,[Path(p).name for p in modules])
 print(json.dumps(switch),flush=True)
 
-# Choose the dry swell preset, then use the real two-foot GPIO gestures.
+# Choose the dry swell preset on the default GRAPH/CHAIN page, then use
+# the real two-foot GPIO gestures. The page must remain unchanged.
 # Its external FX are bypassed, so sustain cannot be credited to a long reverb.
 hold_key="slot1.param_byte0"
-events=[{"frame":1000,"preset":4},expect(12000,4,**{hold_key:0,"page":0}),
-        *chord(48000),expect(72000,4,**{hold_key:1,"page":0}),
-        *chord(108000),expect(132000,4,**{hold_key:0,"page":0})]
+events=[{"frame":1000,"preset":4},expect(12000,4,**{hold_key:0,"page":8}),
+        *chord(48000),expect(72000,4,**{hold_key:1,"page":8}),
+        *chord(108000),expect(132000,4,**{hold_key:0,"page":8})]
 freeze,dest=run("freeze-active",176000,80000,events,[transition(1000)],["bowed-pad.llfx","bowed-freeze.llfx"])
 if (dest/"output.wav").is_file():
     samples=pcm.read(dest/"output.wav")

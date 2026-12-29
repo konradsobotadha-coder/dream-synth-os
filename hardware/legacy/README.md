@@ -80,3 +80,10 @@ the application. All other sectors (including panel settings at 154) are
 checked byte-for-byte unchanged. The journal replacement is specific to
 factory seeding of a synthetic image and is not authorized for a user update.
 No updater or physical flash is involved.
+
+The runtime harness distinguishes the boot-loaded Pad from the Harmonic
+engine discovered on preset recall (library_modules + required execution
+sample). This avoids a false initial-load assertion while still requiring
+all six modules to execute. The Freeze chord is enabled on PLAY and the
+default GRAPH/CHAIN screen, not on edit, setup or tuner pages. The strict
+GPIO scenario checks HOLD and audio sustain/release on the default screen.

@@ -176,7 +176,7 @@ static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32
     if (!tap_mode && foot.single==FOOT_DOWN && (raw & FEET)!=FEET && ticks-foot.at>=FOOT_HOLD_TICKS) {'''),
 ('    if (tap_mode) {\n        if (down & FOOT_DOWN) {','    if (tap_mode) {\n        dream_feet.state=(keys&FEET)?DREAM_FEET_DRAIN:DREAM_FEET_IDLE;\n        if (down & FOOT_DOWN) {'),
 ('    if ((keys & FEET) == FEET) {\n        if (!foot_chord) { feet_since = ticks; foot_chord = 1; }\n        if (foot_chord == 1 && ticks - feet_since >= 700000u * FM1_TICKS_PER_US) {\n            if (page == TUNER) panel_home(); else panel_open_tuner();\n            foot_chord = 2;\n        }\n        return 0;\n    }\n    if (foot_chord) {\n        if (!(keys & FEET)) foot_chord = 0;\n        up &= ~FEET;\n    }','''    unsigned dream_event=dream_freeze_gesture(&dream_feet,keys&FEET,FEET,ticks,
-        350000u*FM1_TICKS_PER_US,page==PLAY && (keys&~FEET)==0);
+        350000u*FM1_TICKS_PER_US,(page==PLAY || page==CHAIN_VIEW) && (keys&~FEET)==0);
 #if COMPUTE_M7
     if(dream_event==DREAM_FEET_TOGGLE)dream_freeze_toggle();
 #else
@@ -200,3 +200,4 @@ patch('firmware/hardware/m8_ui.h',[
         freeze_notice ? freeze_notice : freeze && fx_get(freeze,0) ? "FREEZE ON" : live_preset_feet() ? "PRESET" : "SCENE";'''),
 ('        if (!adaptive_warning && !faults && !receipt) {','        if (!adaptive_warning && !faults && !receipt && !freeze_notice && !(freeze && fx_get(freeze,0))) {')
 ])
+
