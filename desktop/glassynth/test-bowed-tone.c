@@ -31,6 +31,6 @@ int main(void){
     }
     printf("reverb: 3–4 sec after input stop relative to first sec %.1f dB\n",10*log10(late/early));
     CHECK(late>1.e-7&&late/early>1.e-6);
-    puts("PASS distinct synthesis harmonics, five presets, extended tail.");
+    puts("PASS distinct synthesis harmonics, nine presets, extended tail.");
     return 0;
 }

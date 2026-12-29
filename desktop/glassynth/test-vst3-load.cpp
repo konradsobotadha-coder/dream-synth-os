@@ -59,7 +59,7 @@ int main(int argc,char** argv){
         std::cout<<"Found "<<desc[0]->name<<std::endl;
         juce::String error;auto p=manager.createPluginInstance(*desc[0],48000,64,error);
         if(!p){std::cerr<<error<<std::endl;return 2;}
-        require(p->getParameters().size()>=27,"missing BOWED controls");
+        require(p->getParameters().size()>=33,"missing BOWED controls");
         require(p->getLatencySamples()==0,"unexpected synthesis buffering");
         require(p->getTailLengthSeconds()>=40.,"reported delay/reverb tail is too short");
         require(p->hasEditor(),"missing editor");
@@ -107,7 +107,7 @@ int main(int argc,char** argv){
             require(std::abs(withDelay-withoutDelay)>1.e-7,"delay on/off had no effect");
             std::cout<<"PASS new articulation and delay controls"<<std::endl;
             // Host program list where exposed, else validate the named preset via its UI controls.
-            if(p->getNumPrograms()>=5){
+            if(p->getNumPrograms()>=9){
                 bool found=false;for(int i=0;i<p->getNumPrograms();i++)if(p->getProgramName(i)=="Bowed Swell Pad"){p->setCurrentProgram(i);found=true;break;}
                 require(found,"Bowed Swell Pad missing from factory programs");
                 render(*p,2,2,48000,64,1200);

@@ -6,7 +6,7 @@ set -euo pipefail
 build_dir="${1:-build}"
 temp_dir="${2:?pass a temporary directory}"
 bundle="$build_dir/Glassynth_artefacts/Release/AU/Dream Synth.component"
-archive="Dream-Synth-0.4.4-macOS-arm64-AU.zip"
+archive="Dream-Synth-0.5.0-macOS-arm64-AU.zip"
 component_dir="$HOME/Library/Audio/Plug-Ins/Components"
 installed="$component_dir/Dream Synth.component"
 mkdir -p validation "$temp_dir/pluginval" "$component_dir"

@@ -47,15 +47,15 @@ jobs:
             /usr/libexec/PlistBuddy -c 'Print AudioComponents:0:manufacturer' "$plist" | grep -Fx Glss
             codesign --force --deep --sign - "$bundle"
             codesign --verify --deep --strict "$bundle"
-            ditto -c -k --keepParent "$bundle" dist/Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
-            test -s dist/Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
+            ditto -c -k --keepParent "$bundle" dist/Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
+            test -s dist/Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
       - store_artifacts:
-          path: dist/Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
-          destination: Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
+          path: dist/Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
+          destination: Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
 workflows:
   au-alpha-arm64:
     jobs:
       - au-arm64:
           filters:
             branches:
-              only: alpha-0.4.4-au-circleci
+              only: alpha-0.5.0-au-circleci

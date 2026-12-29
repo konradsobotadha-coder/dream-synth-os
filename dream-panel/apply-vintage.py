@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Overlay the audited 240x240 Dream panel onto a pinned COMPUTE tree.
-No module/ABI/preset or button-map changes. Refuse mismatched source."""
+Preserve module/ABI/preset layout; replace tuner foot chord. Refuse mismatched source."""
 from pathlib import Path
 import sys, shutil
 root=Path(sys.argv[1])
@@ -103,4 +103,69 @@ static __attribute__((noinline,minsize)) void live_view(unsigned faults,uint32_t
             if(v->bar_color)v->bar_color=DREAM_AMBER;
         }
         // Empty strips must overwrite the preceding screen as well.''')
+])
+# Keep persisted COMPUTE enums/layout unchanged while removing tuner entry points.
+shutil.copyfile(Path(__file__).with_name('freeze_gesture.h'),root/'firmware/core/dream_freeze_gesture.h')
+patch('firmware/core/m3_panel.h',[
+('    {TUNER_SERVICE,0,"Tuner"},\n',''),
+('static void panel_open_tuner(void)\n{','static __attribute__((unused)) void panel_open_tuner(void)\n{'),
+('    else if (page == PLAY && service == TUNER_SERVICE) panel_open_tuner();','    else if (page == PLAY && service == TUNER_SERVICE) panel_home();'),
+('        while (service>=FX_SERVICE && !fx_live.slot[service-FX_SERVICE]);','        while (service==TUNER_SERVICE || (service>=FX_SERVICE && !fx_live.slot[service-FX_SERVICE]));'),
+('    if (page == PLAY) service = wrapped(service, step, SERVICE_COUNT);','    if (page == PLAY) { do service=wrapped(service,step,SERVICE_COUNT); while(service==TUNER_SERVICE); }'),
+('        if (page != TUNER) panel_open_tuner();','        panel_home();'),
+('    static uint32_t feet_since, home_since, rom_since;','    static uint32_t home_since, rom_since;'),
+('    static uint8_t foot_chord, home_fired, rom_chord;','    static uint8_t home_fired, rom_chord;\n    static DreamFreezeGesture dream_feet;'),
+('static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32_t ticks)','''#include "dream_freeze_gesture.h"
+#if COMPUTE_M7
+// Only a unique active instance of the known schema is eligible.
+static FxInstance *dream_freeze_target(void)
+{
+    FxInstance *target=0;
+    for(unsigned i=0;i<FX_SLOTS;++i) {
+        FxInstance *inst=fx_live.slot[i];
+        if(!(fx_live.enabled&(1u<<i)) || !inst ||
+           fx_u32(inst->image+12)!=0x4257465Au || fx_u32(inst->image+16)!=1 ||
+           inst->image[32]!=2) continue;
+        if(target)return 0;
+        target=inst;
+    }
+    return target;
+}
+static void dream_freeze_toggle(void)
+{
+    FxInstance *target=dream_freeze_target();
+    if(!target){panel_notice("FREEZE unavailable");return;}
+    unsigned hold=!fx_get(target,0);
+    if(fx_edit_control(target,0,hold,0))panel_notice(adaptive_reason);
+    else panel_notice(hold?"FREEZE ON":"FREEZE OFF");
+}
+#endif
+static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32_t ticks)'''),
+('    if ((keys & ROM_KEYS) == ROM_KEYS) {\n#if COMPUTE_M7\n        pending_tap=second_tap=0;','    if ((keys & ROM_KEYS) == ROM_KEYS) {\n        dream_feet.state=DREAM_FEET_DRAIN;\n#if COMPUTE_M7\n        pending_tap=second_tap=0;'),
+('    if (tap_mode) {\n        if (down & FOOT_DOWN) {','    if (tap_mode) {\n        dream_feet.state=(keys&FEET)?DREAM_FEET_DRAIN:DREAM_FEET_IDLE;\n        if (down & FOOT_DOWN) {'),
+('        foot.single=foot_chord=foot.long_press=rom_chord=0;','        foot.single=foot.long_press=rom_chord=0;\n        dream_feet.state=DREAM_FEET_DRAIN;'),
+('    if ((keys & FEET) == FEET) {\n        if (!foot_chord) { feet_since = ticks; foot_chord = 1; }\n        if (foot_chord == 1 && ticks - feet_since >= 700000u * FM1_TICKS_PER_US) {\n            if (page == TUNER) panel_home(); else panel_open_tuner();\n            foot_chord = 2;\n        }\n        return 0;\n    }\n    if (foot_chord) {\n        if (!(keys & FEET)) foot_chord = 0;\n        up &= ~FEET;\n    }','''    unsigned dream_event=dream_freeze_gesture(&dream_feet,keys&FEET,FEET,ticks,
+        350000u*FM1_TICKS_PER_US,page==PLAY && (keys&~FEET)==0);
+#if COMPUTE_M7
+    if(dream_event==DREAM_FEET_TOGGLE)dream_freeze_toggle();
+#else
+    (void)dream_event;
+#endif
+    if(dream_event!=DREAM_FEET_NONE) {
+        up &= ~FEET;
+        down &= ~FEET;
+        if(keys&FEET)return 0;
+    }'''),
+('    if (!foot_chord && (down & FEET)) {','    if (!dream_feet.state && (down & FEET)) {'),
+('        panel_line(218, page == PLAY ? "PARA open  Feet tuner" : page == TUNER ? "Any switch: close" :','        panel_line(218, page == PLAY ? "PARA open  Feet freeze" : page == TUNER ? "Any switch: close" :')
+])
+patch('firmware/core/m7_panel.h',[
+('    case TUNER_SERVICE: panel_open_tuner(); break;','    case TUNER_SERVICE: panel_home(); break;')
+])
+patch('firmware/hardware/m8_ui.h',[
+('    const char *hint=adaptive_warning ? adaptive_reason : faults ? dma_fault_hint() : receipt ? receipt : live_preset_feet() ? "PRESET" : "SCENE";','''    FxInstance *freeze=dream_freeze_target();
+    const char *freeze_notice=panel_fx_notice && fm1_ticks()-panel_notice_at<1800000u*FM1_TICKS_PER_US ? panel_fx_notice : 0;
+    const char *hint=adaptive_warning ? adaptive_reason : faults ? dma_fault_hint() : receipt ? receipt :
+        freeze_notice ? freeze_notice : freeze && fx_get(freeze,0) ? "FREEZE ON" : live_preset_feet() ? "PRESET" : "SCENE";'''),
+('        if (!adaptive_warning && !faults && !receipt) {','        if (!adaptive_warning && !faults && !receipt && !freeze_notice && !(freeze && fx_get(freeze,0))) {')
 ])

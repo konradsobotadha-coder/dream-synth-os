@@ -13,7 +13,9 @@ GS_INLINE float hs_band(GlassState*s,const DreamEnvelope*e1,unsigned i,float v,f
     const float z=v/(.0035f+e*.72f+gs_abs(v)*(.28f+.50f*(1.f-drive)));
     const float reed=z/(1.f+gs_abs(z)*.4f);
     const float amplitude=e+.18f*m;
-    return weight*amplitude*((.95f-.60f*oct)*reed*e1->odd+(1.4f+6.6f*oct)*gs_abs(reed)*e1->even);
+    const float focus=e1->focus*(i==0?1.f:i==1?.25f:0.f);
+    const float shape=e1->shape;
+    return weight*(amplitude*((.95f-.60f*oct)*reed*e1->odd*(1.f-.55f*focus)*(1.f+shape*(i==1?.4f:i==2?-.5f:0.f))+(1.4f+6.6f*oct)*gs_abs(reed)*e1->even*(1.f-.85f*focus)*(1.f-shape*(i==2?.65f:i==0?.25f:0.f)))+.45f*focus*v);
 }
 GS_INLINE float hs_sample(HarmonicState*state,float x,const uint8_t*p,float sr){
     GlassState*s=&state->core;DreamEnvelope*e=&state->envelope;
@@ -30,7 +32,7 @@ GS_INLINE float hs_sample(HarmonicState*state,float x,const uint8_t*p,float sr){
     if(gs_abs(s->ic1)<1.e-18f)s->ic1=0.f;
     if(gs_abs(s->ic2)<1.e-18f)s->ic2=0.f;
     float support=gs_clip(1.f+(e->sustain-.5f)*(.06f/(.02f+e->slow)-1.f),.55f,1.8f);
-    float mix=s->pole[GS_MIX],y=(x*(1.f-mix)+v2*mix*1.15f*swell*support)*s->pole[GS_LEVEL]*2.f;
+    float mix=s->pole[GS_MIX],y=(x*(1.f-mix)+sx_body_step(e,v2)*mix*1.15f*swell*support)*s->pole[GS_LEVEL]*2.f;
     if(y>.8f)y=.8f+(y-.8f)/(1.f+5.f*(y-.8f));
     if(y<-.8f)y=-.8f+(y+.8f)/(1.f-5.f*(y+.8f));
     return gs_clip(y,-1.f,1.f);

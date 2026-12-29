@@ -18,6 +18,6 @@ int main() {
         m.select(99);CHECK(m.parameter()==old);
     }
     for(int i=0;i<BP_COUNT;i++)CHECK(seen[i]==1);
-    CHECK(panel::wrapPreset(-1)==4&&panel::wrapPreset(5)==0);
-    puts("PASS: pedal page mapping, twenty-seven parameter indices, edit modes, unavailable blocks, preset wrapping.");
+    CHECK(panel::wrapPreset(-1)==BP_PROGRAMS-1&&panel::wrapPreset(BP_PROGRAMS)==0);
+    puts("PASS: pedal page mapping, all parameter indices, edit modes, unavailable blocks, preset wrapping.");
 }

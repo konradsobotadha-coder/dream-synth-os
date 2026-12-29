@@ -1,6 +1,6 @@
 {
   "id": "0x42575256",
-  "version": 3,
+  "version": 4,
   "name": "BOW REVERB",
   "category": "REV",
   "abi_minor": 4,
@@ -86,6 +86,42 @@
         43,
         95,
         48
+      ]
+    },
+    {
+      "name": "BODY STRINGS",
+      "values": [
+        1,
+        35,
+        90,
+        52
+      ]
+    },
+    {
+      "name": "GLASS STRINGS",
+      "values": [
+        1,
+        35,
+        92,
+        42
+      ]
+    },
+    {
+      "name": "REED SYNTH",
+      "values": [
+        1,
+        23,
+        75,
+        63
+      ]
+    },
+    {
+      "name": "VELVET PAD",
+      "values": [
+        1,
+        45,
+        96,
+        63
       ]
     }
   ]

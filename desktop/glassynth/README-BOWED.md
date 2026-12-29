@@ -36,3 +36,29 @@ balance endpoints, velvet, delay echo/BYPASS, 8/16-sample native PCM parity,
 four sample rates up to 192k with random parameter changes and ASan/UBSan,
 preset round-trip, actual extracted VST3 host load/editor/processing/state.
 Hardware acceptance and subjective tone remain open. No user audio in repo.
+
+## Alpha 0.5.0 — Bowed Studio candidate
+
+Adds adaptive rearticulation for long swells, Low Focus, Harmonic Shape,
+four original body-formant models (Strings, Glass, Reed, Velvet), Vintage
+Chorus and stereo Freeze. Four additional factory sounds bring the desktop
+total to nine. The shared core remains sample-by-sample, with zero reported
+lookahead. These are instrument-inspired DSP models, not measured VG8 models.
+
+DreamSynth-6 adds six controls (33 total), retaining the first 27 coordinates.
+The offline bridge reads DreamBowed-3 and DreamSynth-4/5-era bowed presets and accepts legacy
+native records on import; export requires matching new templates. Freeze
+may be omitted only when disabled at its default mix. The bridge does not
+write to a connected device. The native synth packs 17 controls in the
+existing 16-byte snapshot; no old bit coordinate changed.
+
+At 48 kHz the Bowed + chorus + delay + reverb state is 36,752 bytes;
+optional Freeze is 46,132 bytes, total 82,884 bytes of DSP state. The estimate
+excludes code, stacks, other modules, loader and scheduling. It is not a
+hardware CPU/DMA admission result. Both compression and release behaviour
+must be evaluated on the target device before a flashable release.
+
+Host C tests exercise all nine presets, low F#0 with long attack and both
+legato modes, packet/block parity, body response, Freeze, chorus, sample
+rates 44.1–192 kHz and parameter automation with ASan/UBSan. These are not
+pluginval, auval, a native Jieli build or physical pedal tests.

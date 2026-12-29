@@ -23,9 +23,9 @@ jobs:
           cp modules/pedal-effects/bowed-* compute/modules/pedal-effects/
           cp modules/pedal-effects/glassynth-core.h compute/modules/pedal-effects/
           mkdir -p compute/desktop/glassynth
-          cp desktop/glassynth/test-bowed.c desktop/glassynth/test-bowed-tone.c desktop/glassynth/test-bowed-envelope.c desktop/glassynth/test-bowed-stress.c compute/desktop/glassynth/
+          cp desktop/glassynth/test-bowed.c desktop/glassynth/test-bowed-tone.c desktop/glassynth/test-bowed-envelope.c desktop/glassynth/test-bowed-stress.c desktop/glassynth/test-bowed-extended.c compute/desktop/glassynth/
           cd compute
-          for mod in pad chorus reverb harmonic delay; do
+          for mod in pad chorus reverb harmonic delay freeze; do
             cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process=${mod}_process -c modules/pedal-effects/bowed-$mod.c -o /tmp/bowed-$mod.o
           done
           cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx desktop/glassynth/test-bowed.c /tmp/bowed-{pad,chorus,reverb,harmonic,delay}.o -lm -o /tmp/test-bowed
@@ -36,14 +36,16 @@ jobs:
           /tmp/test-bowed-envelope
           cc -std=c11 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer desktop/glassynth/test-bowed-stress.c -lm -o /tmp/test-bowed-stress
           ASAN_OPTIONS=detect_leaks=0 /tmp/test-bowed-stress
+          cc -std=c11 -O2 -Wall -Wextra -Werror desktop/glassynth/test-bowed-extended.c -lm -o /tmp/test-bowed-extended
+          /tmp/test-bowed-extended
       - run: python3 desktop/glassynth/test-bowed-bridge.py
       - run: JIELI_DEST="$RUNNER_TEMP/jieli" sh tools/setup-toolchain.sh
         working-directory: compute
       - run: echo "JIELI_TOOLCHAIN=$RUNNER_TEMP/jieli/toolchain" >> "$GITHUB_ENV"
-      - run: make build/modules/pedal-effects/bowed-pad.llfx build/modules/pedal-effects/bowed-chorus.llfx build/modules/pedal-effects/bowed-reverb.llfx build/modules/pedal-effects/bowed-harmonic.llfx build/modules/pedal-effects/bowed-delay.llfx
+      - run: make build/modules/pedal-effects/bowed-pad.llfx build/modules/pedal-effects/bowed-chorus.llfx build/modules/pedal-effects/bowed-reverb.llfx build/modules/pedal-effects/bowed-harmonic.llfx build/modules/pedal-effects/bowed-delay.llfx build/modules/pedal-effects/bowed-freeze.llfx
         working-directory: compute
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Bowed-LLFX-alpha
+          name: Dream-Bowed-LLFX-alpha-0.5.0
           path: compute/build/modules/pedal-effects/bowed-*.llfx
           if-no-files-found: error

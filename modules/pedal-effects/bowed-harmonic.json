@@ -1,10 +1,10 @@
 {
   "id": "0x42574853",
-  "version": 3,
+  "version": 4,
   "name": "HARMONIC SYNTH",
   "category": "PIT",
   "abi_minor": 4,
-  "state_bytes": 440,
+  "state_bytes": 616,
   "latency_frames": 0,
   "sample_rate": 48000,
   "parameters": [
@@ -119,6 +119,37 @@
       "default": 50,
       "step": 1,
       "bits": 8
+    },
+    {
+      "name": "LOW FOCUS",
+      "min": 0,
+      "max": 100,
+      "default": 0,
+      "step": 1,
+      "bits": 7
+    },
+    {
+      "name": "BODY",
+      "min": 0,
+      "max": 4,
+      "default": 0,
+      "step": 1,
+      "bits": 3,
+      "choices": [
+        "OFF",
+        "STRINGS",
+        "GLASS",
+        "REED",
+        "VELVET"
+      ]
+    },
+    {
+      "name": "SHAPE",
+      "min": 0,
+      "max": 63,
+      "default": 0,
+      "step": 1,
+      "bits": 6
     }
   ],
   "micro_presets": [
@@ -138,7 +169,10 @@
         35,
         50,
         1,
-        50
+        50,
+        0,
+        0,
+        0
       ]
     },
     {
@@ -157,7 +191,32 @@
         20,
         50,
         1,
-        50
+        50,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "REED SYNTH",
+      "values": [
+        100,
+        83,
+        42,
+        58,
+        42,
+        45,
+        65,
+        58,
+        61,
+        55,
+        46,
+        36,
+        1,
+        58,
+        65,
+        3,
+        44
       ]
     }
   ],

@@ -7,7 +7,8 @@
 #endif
 enum { BC_N=(BFX_MAX_RATE*24/1000+4), BR_N=(BFX_MAX_RATE*40/1000+4) };
 enum { BFX_ON, BFX_MIX, BFX_A, BFX_B, BFX_COUNT };
-typedef struct { int16_t ring[2][BC_N]; unsigned pos; float phase, mix, depth, speed, wet[2]; } BowChorus;
+enum { BC_VINTAGE=BFX_COUNT, BC_COUNT };
+typedef struct { int16_t ring[2][BC_N]; unsigned pos; float phase, mix, depth, speed, wet[2], vintage; } BowChorus;
 typedef struct { int16_t ring[4][BR_N]; unsigned pos[4]; float damp[4], mix, feedback, color; } BowReverb;
 GS_INLINE int16_t bfx_pack(float x){const float q=gs_clip(x,-1.f,.99996f)*32768.f;return (int16_t)(q+(q>=0.f?.5f:-.5f));}
 GS_INLINE int16_t bfx_feedback_pack(float x){return (int16_t)(gs_clip(x,-1.f,.99996f)*32768.f);}
@@ -29,12 +30,21 @@ GS_INLINE void bow_chorus(BowChorus*s,float*l,float*r,const uint8_t*p,float rate
     const float d0=rate*(.014f+.0045f*s->depth*bfx_wave(s->phase));
     const float d1=rate*(.0145f+.0045f*s->depth*bfx_wave(phase2));
     float a=bfx_read(s->ring[0],BC_N,s->pos,d0),b=bfx_read(s->ring[1],BC_N,s->pos,d1);
+    s->vintage+=smooth*((p[BC_VINTAGE]?1.f:0.f)-s->vintage);
+    if(s->vintage>.00001f){
+        float p3=s->phase+.25f;if(p3>=1.f)p3-=1.f;
+        float p4=p3<.5f?p3+.5f:p3-.5f;
+        float d2=rate*(.010f+.0030f*s->depth*bfx_wave(p3));
+        float d3=rate*(.017f+.0030f*s->depth*bfx_wave(p4));
+        float c=bfx_read(s->ring[1],BC_N,s->pos,d2),d=bfx_read(s->ring[0],BC_N,s->pos,d3);
+        a+=s->vintage*.48f*(c-a);b+=s->vintage*.48f*(d-b);
+    }
     s->ring[0][s->pos]=bfx_pack(*l);s->ring[1][s->pos]=bfx_pack(*r);
     if(++s->pos==BC_N)s->pos=0;
     s->phase+=(.22f+1.05f*s->speed)/rate;if(s->phase>=1.f)s->phase-=1.f;
     // Soft bandwidth limiting of the delayed voices evokes analogue chorus;
     // phase-offset stereo modulation, not a sampled or cloned Juno circuit.
-    const float lp=gs_coeff(3800.f,rate);
+    const float lp=gs_coeff(3800.f-1050.f*s->vintage,rate);
     s->wet[0]+=lp*(a-s->wet[0]);s->wet[1]+=lp*(b-s->wet[1]);
     float m=s->mix; *l=*l*(1.f-.5f*m)+s->wet[0]*m*.65f;*r=*r*(1.f-.5f*m)+s->wet[1]*m*.65f;
 }

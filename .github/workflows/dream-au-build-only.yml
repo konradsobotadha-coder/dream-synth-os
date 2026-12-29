@@ -37,10 +37,10 @@ jobs:
           test "$(lipo -archs "$bundle/Contents/MacOS/$exe")" = arm64
           codesign --force --deep --sign - "$bundle"
           codesign --verify --deep --strict "$bundle"
-          ditto -c -k --keepParent "$bundle" Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
-          test -s Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
+          ditto -c -k --keepParent "$bundle" Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
+          test -s Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Synth-0.4.4-AU-macOS-arm64-UNVALIDATED-attempt-${{ github.run_attempt }}
-          path: Dream-Synth-0.4.4-macOS-arm64-AU-UNVALIDATED.zip
+          name: Dream-Synth-0.5.0-AU-macOS-arm64-UNVALIDATED-attempt-${{ github.run_attempt }}
+          path: Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
           if-no-files-found: error

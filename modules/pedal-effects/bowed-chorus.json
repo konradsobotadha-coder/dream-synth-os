@@ -1,10 +1,10 @@
 {
   "id": "0x42574348",
-  "version": 3,
+  "version": 4,
   "name": "BOW CHORUS",
   "category": "MOD",
   "abi_minor": 4,
-  "state_bytes": 4652,
+  "state_bytes": 4656,
   "latency_frames": 0,
   "sample_rate": 48000,
   "parameters": [
@@ -39,6 +39,14 @@
       "default": 73,
       "step": 1,
       "bits": 8
+    },
+    {
+      "name": "VINTAGE",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "step": 1,
+      "bits": 8
     }
   ],
   "no_jump_tables": true,
@@ -49,7 +57,8 @@
         1,
         62,
         27,
-        73
+        73,
+        0
       ]
     },
     {
@@ -58,7 +67,8 @@
         1,
         44,
         38,
-        53
+        53,
+        0
       ]
     },
     {
@@ -67,7 +77,8 @@
         1,
         58,
         56,
-        65
+        65,
+        0
       ]
     },
     {
@@ -76,7 +87,8 @@
         1,
         49,
         35,
-        60
+        60,
+        0
       ]
     },
     {
@@ -85,7 +97,48 @@
         0,
         55,
         26,
-        70
+        70,
+        0
+      ]
+    },
+    {
+      "name": "BODY STRINGS",
+      "values": [
+        1,
+        62,
+        27,
+        73,
+        1
+      ]
+    },
+    {
+      "name": "GLASS STRINGS",
+      "values": [
+        1,
+        65,
+        30,
+        66,
+        1
+      ]
+    },
+    {
+      "name": "REED SYNTH",
+      "values": [
+        1,
+        39,
+        39,
+        55,
+        1
+      ]
+    },
+    {
+      "name": "VELVET PAD",
+      "values": [
+        1,
+        56,
+        22,
+        72,
+        1
       ]
     }
   ]

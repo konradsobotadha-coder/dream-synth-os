@@ -70,12 +70,18 @@ GS_INLINE void bow_band(BowState*s,unsigned b,float h,float weight,float ow,floa
         // harmonic components. No pitch tracking or full-band hard clipping.
         const float z=v/(.003f+.75f*env+.48f*absV);
         const float z2=z*z;
-        const float odd=v*(z2-.95f);
+        // Protect low fundamentals from nonlinear intermodulation while
+        // retaining texture and independent even/odd harmonic shaping.
+        const float focus=s->envelope.focus*(b==0?1.f:b==1?.72f:b==2?.20f:0.f);
+        const float shape=s->envelope.shape;
+        // Warm harmonic tilt: emphasize mid odd components, soften the
+        // highest nonlinear components instead of a broadband treble boost.
+        const float odd=v*(z2-.95f)*(1.f-.75f*focus)*(1.f+shape*(b==2||b==3?.45f:b>=4?-.48f:0.f));
         const float texture=p[GS_DRIVE];
-        *f+=weight*((.52f-.36f*texture)*v+(.12f+.85f*texture)*odd*s->envelope.odd);
+        *f+=weight*((.52f-.36f*texture+.28f*focus)*v+(.12f+.85f*texture)*odd*s->envelope.odd);
         const float q2=v*z;
         s->sideDC[b]+=(q2-s->sideDC[b])*s->sideA;
-        *oct+=(q2-s->sideDC[b])*ow;
+        *oct+=(q2-s->sideDC[b])*ow*(1.f-.86f*focus)*(1.f-shape*(b>=4?.65f:b<=1?.25f:0.f));
 
 }
 GS_INLINE float bow_sample(BowState *s,float x,const uint8_t *raw,float sr) {
@@ -102,7 +108,7 @@ GS_INLINE float bow_sample(BowState *s,float x,const uint8_t *raw,float sr) {
     bow_band(s,5,h,.65f,.35f,&f,&oct);
     float wet=(.47f*f+(.12f+3.6f*p[GS_OCTAVE]*(.45f+.55f*p[GS_OCTAVE]))*oct*s->envelope.even)*s->sustain;
     float bp,lp;bow_svf(&s->color,wet,s->c1,s->c2,s->c3,&bp,&lp);
-    wet=lp;
+    wet=sx_body_step(&s->envelope,lp);
     s->wetDC+=(wet-s->wetDC)*s->dcA;wet-=s->wetDC;
     // Slow Gear-like final VCA: also masks filter and waveshaper onset.
     wet*=swell;

@@ -1,6 +1,6 @@
 {
   "id": "0x4257444c",
-  "version": 2,
+  "version": 3,
   "name": "BOW DELAY",
   "category": "DLY",
   "abi_minor": 4,
@@ -81,6 +81,42 @@
     },
     {
       "name": "BOWED SWELL PAD",
+      "values": [
+        0,
+        30,
+        54,
+        46
+      ]
+    },
+    {
+      "name": "BODY STRINGS",
+      "values": [
+        0,
+        28,
+        52,
+        43
+      ]
+    },
+    {
+      "name": "GLASS STRINGS",
+      "values": [
+        0,
+        25,
+        48,
+        35
+      ]
+    },
+    {
+      "name": "REED SYNTH",
+      "values": [
+        0,
+        20,
+        45,
+        40
+      ]
+    },
+    {
+      "name": "VELVET PAD",
       "values": [
         0,
         30,
