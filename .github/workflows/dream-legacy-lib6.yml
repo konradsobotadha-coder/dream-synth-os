@@ -54,17 +54,34 @@ jobs:
       - name: Compile desktop presets and round-trip native LIB6 bank
         run: |
           mkdir -p compute/hardware/legacy compute/desktop/glassynth diagnostics
-          cp hardware/legacy/{export-presets.c,qualify-bank.mjs,qualify-dma.py} compute/hardware/legacy/
+          cp hardware/legacy/{export-presets.c,qualify-bank.mjs,qualify-dma.py,qualify-runtime.py} compute/hardware/legacy/
           cp desktop/glassynth/factory-seed.mjs compute/desktop/glassynth/
           cd compute
           cc -std=c11 -O2 hardware/legacy/export-presets.c -lm -o /tmp/dream-presets
           /tmp/dream-presets > /tmp/dream-presets.json
-          node hardware/legacy/qualify-bank.mjs /tmp/dream-presets.json ../diagnostics
-      - name: Strict native emulator screen (two engines, with and without Freeze)
+          package="$(python3 tools/build_artifacts.py build/m12-unified)"
+          sh tools/compumulator.sh run --mode strict --dma 32 --mhz 360 --firmware "$package" --out "$RUNNER_TEMP/dream-base" --save-flash
+          node hardware/legacy/qualify-bank.mjs /tmp/dream-presets.json ../diagnostics "$RUNNER_TEMP/dream-base/physical.nor" "$RUNNER_TEMP/dream-seeded.nor"
+      - name: Strict native emulator screen (all nine presets and two no-Freeze controls)
         working-directory: compute
         run: |
           package="$(python3 tools/build_artifacts.py build/m12-unified)"
           python3 hardware/legacy/qualify-dma.py "$package" ../diagnostics
+      - name: Boot the synthetic integrated bank and test native gestures
+        if: success() || failure()
+        working-directory: compute
+        run: |
+          test -f "$RUNNER_TEMP/dream-seeded.nor"
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          p=Path("tools/compumulator/symbols.py")
+          s=p.read_text()
+          old='[("param_byte1", 1), ("held", 18)'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'[("param_byte0", 0), ("param_byte1", 1), ("held", 18)'))
+          PYCODE
+          package="$(python3 tools/build_artifacts.py build/m12-unified)"
+          python3 hardware/legacy/qualify-runtime.py "$package" "$RUNNER_TEMP/dream-seeded.nor" ../diagnostics
       - name: Prepare read-only engineering report
         if: always()
         run: |

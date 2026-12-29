@@ -57,8 +57,17 @@ round-trips an in-memory COMPUTE sound pack, and reports physical storage
 page usage and the native LLFX state sizes. No real backup enters CI.
 
 A separate strict COMPUMULATOR screen uses synthetic electrical test tones
-and checks one reference preset per engine, with/without Freeze, at
+and checks all nine full presets plus two reference presets without Freeze, at
 360 MHz / 32 frames. This is diagnostic only: a pass is not equivalent to
 proof of physical real-time behavior. A failure is an explicit release
 blocker, and the engineering reports remain available even if it fails.
 No flashable image, pack, or test audio is published.
+
+The stored hardware bank explicitly requests 32 DMA frames (rather than
+the upstream MINIMAL default), matching the previously screened configuration.
+The integrated runtime test boots an emulator-generated 1 MiB NOR with the
+provisioned bank, checks all nine program changes and the actual GPIO foot
+chord toggling HOLD, then measures held and released PCM for Bowed Swell Pad.
+The only instrumentation change adds a watch for the first native parameter
+byte to the simulator, not the firmware. These checks are experimental until
+the CI report passes; no real device is touched.

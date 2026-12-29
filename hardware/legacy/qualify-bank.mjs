@@ -12,7 +12,7 @@ import {makeLLB,parseLLB} from "../../web/preset-banks.js";
 import {inspect,makePack,parsePack} from "../../web/sound-pack.js";
 import {sha256hex} from "../../web/pxpkg.js";
 
-const [presetFile,out]=process.argv.slice(2);
+const [presetFile,out,physicalInput,physicalOutput]=process.argv.slice(2);
 assert(presetFile && out,"Usage: node qualify-bank.mjs presets.json diagnostics");
 mkdirSync(out,{recursive:true});
 const rows=JSON.parse(read(presetFile));
@@ -41,7 +41,7 @@ for(const [i,row] of rows.entries()){
   const keys=[row[17]?"harmonic":"pad","freeze","chorus","delay","reverb"];
   const used=keys.flatMap(k=>ranges[k]).sort((a,b)=>a-b);
   assert.deepEqual(used,Array.from({length:33},(_,n)=>n).filter(n=>n!==17));
-  const spec={format:1,name:names[i],chain:keys.map(key=>{
+  const spec={format:1,name:names[i],dma:32,chain:keys.map(key=>{
     const m=meta[key],values=ranges[key].map(n=>row[n]);
     const reference=m.manifest.micro_presets?.find(x=>x.name===names[i]);
     if(key!=="freeze")assert.deepEqual(values,reference?.values,"Desktop/native preset drift: "+names[i]+"/"+key);
@@ -84,7 +84,23 @@ const pack=new Uint8Array(await (await makePack(items)).arrayBuffer());
 const parsed=await parsePack(pack);
 assert.equal(parsed.length,7);
 assert.equal(parsed.filter(x=>x.kind==="bank").length,1);
-const report={qualification:"synthetic-library-only",moduleCount:images.size,presetCount:specs.length,
+let physicalFixtureSeeded=false;
+assert.equal(Boolean(physicalInput),Boolean(physicalOutput));
+if(physicalInput){
+  // Inputs and outputs are emulator-generated fixtures only, in runner temp.
+  const base=new Uint8Array(read(physicalInput));
+  const seeded=seedFactory(base,images,specs);
+  assert.deepEqual(seeded.target.slice(0,0x54000),base.slice(0,0x54000));
+  for(const s of protectedSectors)
+    assert.deepEqual(seeded.target.slice(s*4096,(s+1)*4096),base.slice(s*4096,(s+1)*4096));
+  const physicalBank=readLibrary(seeded.target,"LIB6");
+  assert.equal(physicalBank.active,2);
+  assert.deepEqual(physicalBank.banks[1].positions,bank.positions);
+  for(const [id,file] of images)assert.deepEqual(physicalBank.files.get("0/"+id).file,file);
+  write(physicalOutput,seeded.target);
+  physicalFixtureSeeded=true;
+}
+const report={physicalFixtureSeeded,dmaFrames:32,qualification:"synthetic-library-only",moduleCount:images.size,presetCount:specs.length,
   libraryPages:pages6.length,requiredPages:result.required,freePages:result.free,
   packBytes:pack.length,packSHA256:await sha256hex(pack),protectedSectors:protectedSectors.length,
   modules:Object.entries(meta).map(([name,m])=>({name,id:m.id,version:m.version,stateBytes:m.state,fileBytes:m.bytes})),

@@ -20,9 +20,9 @@ with wave.open(str(source), "wb") as w:
                          + 2100*math.sin(2*math.pi*200*n/48000))))
         for n in range(24000)))
 rows = json.loads((folder/"scenarios.json").read_text())
-# First screen one representative preset per engine with and without Freeze.
-rows = [r for r in rows if r["name"] in ("p0-full","p0-no-freeze","p2-full","p2-no-freeze")]
-assert len(rows) == 4
+# Screen all nine full presets and two representative no-Freeze diagnostics.
+rows = [r for r in rows if r["full"] or r["name"] in ("p0-no-freeze","p2-no-freeze")]
+assert len(rows) == 11
 summary = []
 for r in rows:
     dest = folder / r["name"]
