@@ -56,6 +56,7 @@ jobs:
         run: |
           mkdir -p compute/hardware/legacy compute/desktop/glassynth diagnostics
           cp hardware/legacy/{export-presets.c,qualify-bank.mjs,overlay-fixture.mjs,test-overlay-fixture.mjs,qualify-dma.py,qualify-runtime.py,qualify-ota.mjs} compute/hardware/legacy/
+          cp -r hardware/legacy/installer compute/hardware/legacy/
           cp desktop/glassynth/factory-seed.mjs compute/desktop/glassynth/
           cd compute
           node hardware/legacy/test-overlay-fixture.mjs
@@ -63,7 +64,7 @@ jobs:
           /tmp/dream-presets > /tmp/dream-presets.json
           package="$(python3 tools/build_artifacts.py build/m12-unified)"
           sh tools/compumulator.sh run --mode strict --dma 32 --mhz 360 --firmware "$package" --out "$RUNNER_TEMP/dream-base" --save-flash
-          node hardware/legacy/qualify-bank.mjs /tmp/dream-presets.json ../diagnostics "$RUNNER_TEMP/dream-base/physical.nor" "$RUNNER_TEMP/dream-seeded.nor"
+          node hardware/legacy/qualify-bank.mjs /tmp/dream-presets.json ../diagnostics "$RUNNER_TEMP/dream-base/physical.nor" "$RUNNER_TEMP/dream-seeded.nor" "$RUNNER_TEMP/dream.compute-pack"
       - name: Strict native emulator screen (all nine presets and two no-Freeze controls)
         working-directory: compute
         run: |
@@ -88,6 +89,33 @@ jobs:
         working-directory: compute
         run: |
           node hardware/legacy/qualify-ota.mjs "$RUNNER_TEMP/dream-seeded.nor" "$RUNNER_TEMP/dream-ota" ../diagnostics
+      - name: Installer safety gates and verified bundled assets
+        working-directory: compute
+        run: |
+          node hardware/legacy/installer/test-core.mjs
+          node hardware/legacy/installer/build-assets.mjs ../diagnostics "$RUNNER_TEMP/dream.compute-pack" hardware/legacy/installer/site "$GITHUB_SHA"
+          cp hardware/legacy/installer/test-import.mjs hardware/legacy/installer/site/
+          node hardware/legacy/installer/site/test-import.mjs
+          rm hardware/legacy/installer/site/test-import.mjs
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Test localhost launcher and cross-build Windows x64 alpha installer
+        working-directory: compute/hardware/legacy/installer
+        run: |
+          go test main.go main_test.go
+          mkdir -p "$GITHUB_WORKSPACE/installer-delivery"
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o "$GITHUB_WORKSPACE/installer-delivery/DreamSynth-Installer.exe" main.go
+          cp README.txt site/SOURCE.txt site/LICENSE.txt site/NOTICE.txt "$GITHUB_WORKSPACE/installer-delivery/"
+          cd "$GITHUB_WORKSPACE/installer-delivery"
+          sha256sum DreamSynth-Installer.exe > SHA256SUMS.txt
+          cp "$GITHUB_WORKSPACE/diagnostics/"{bank-report,dma-report,runtime-report,ota-report}.json .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DreamSynth-OS-Alpha-0.5.1-Legacy-Windows-Installer
+          path: installer-delivery/
+          if-no-files-found: error
       - name: Prepare read-only engineering report
         if: always()
         run: |

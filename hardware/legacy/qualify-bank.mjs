@@ -13,7 +13,7 @@ import {inspect,makePack,parsePack} from "../../web/sound-pack.js";
 import {sha256hex} from "../../web/pxpkg.js";
 import {overlayFixture} from "./overlay-fixture.mjs";
 
-const [presetFile,out,physicalInput,physicalOutput]=process.argv.slice(2);
+const [presetFile,out,physicalInput,physicalOutput,packOutput]=process.argv.slice(2);
 assert(presetFile && out,"Usage: node qualify-bank.mjs presets.json diagnostics");
 mkdirSync(out,{recursive:true});
 const rows=JSON.parse(read(presetFile));
@@ -110,5 +110,7 @@ const report={physicalFixtureSeeded,dmaFrames:32,qualification:"synthetic-librar
   presets:reports,flashAuthorized:false};
 write(out+"/bank-report.json",JSON.stringify(report,null,2)+"\n");
 write(out+"/scenarios.json",JSON.stringify(scenarios,null,2)+"\n");
-// Do not publish the synthetic NOR, pack, or raw native images.
+// Retain the verified pack only in CI scratch for the gated installer build.
+if(packOutput)write(packOutput,pack);
+// Do not publish the synthetic NOR or stand-alone raw native images.
 console.log(JSON.stringify(report,null,2));

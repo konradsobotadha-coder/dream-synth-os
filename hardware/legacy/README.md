@@ -100,3 +100,18 @@ device, flash command, or binary artifact is used or delivered. The published
 0.9.6 package is a test baseline, not a claim that every device's installed
 firmware has the same package digest. Physical recovery remains a separate
 release gate.
+
+## Guarded Windows installer (physical alpha)
+
+The installer artifact is emitted only after the same job has passed the bank,
+strict DMA, runtime gesture and synthetic OTA tests. It embeds the exact tested
+FWSC and sound pack into a localhost-only Windows launcher. The browser uses
+the upstream Web MIDI transport with checks for the exact Legacy source build,
+NOR, ABI, one MIDI port pair, storage capacity and existing resource collisions.
+A complete backup must be saved and independently read back before the user
+confirms an update. After reboot, verify the firmware build, write only missing
+resources using storage admission checks, read back every module and bank row,
+and select the Dream Synth bank. No device backup goes to CI or the web server.
+The launcher and fail-closed orchestration have automated tests; a physical
+USB/DAW listening test and loader-only recovery remain unverified. Do not label
+this an already hardware-validated release.

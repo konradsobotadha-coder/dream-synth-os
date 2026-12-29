@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dream Synth OS • Installer</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="install.mjs"></script>
+</head>
+<body>
+<main>
+<header><div class="wordmark">DREAM<span> SYNTH</span><small>OS</small></div><div class="edition">LEGACY · ALPHA 0.5.1</div></header>
+<section class="screen" aria-live="polite">
+  <div class="label">URZĄDZENIE</div><div id="device">Niepołączone</div>
+  <div class="label">STATUS</div><div id="status">Podłącz włączony BlackBox do USB.</div>
+</section>
+<section>
+  <h1>Instalacja Dream Synth OS</h1>
+  <p>Wersja testowa dla M-Vave BlackBox Legacy z COMPUTE 0.9.6 / LIB6 / ABI 1.6. Instalator zapisze pełną kopię NOR, zaktualizuje firmware oraz doda bank DREAM SYNTH z dziewięcioma presetami.</p>
+  <p class="warning">Pierwszy test na fizycznym urządzeniu. Zamknij inne edytory MIDI i DAW. Nie odłączaj USB ani zasilania podczas aktualizacji. Nie zmieniaj ustawień efektu w czasie instalacji.</p>
+  <div class="actions"><button id="connect">POŁĄCZ USB</button><button id="install" disabled>INSTALUJ DREAM SYNTH</button></div>
+</section>
+<section><details><summary>Dziennik diagnostyczny</summary><pre id="log"></pre></details><p class="note">Dane i kopie pozostają na Twoim komputerze. Instalator nie wysyła telemetrii. Brak automatycznego kasowania banków użytkownika.</p></section>
+</main>
+</body>
+</html>
