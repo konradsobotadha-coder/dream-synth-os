@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {installTransaction,requireTarget,requireThat as need,same,connected,selectedPair,defaultPort} from "./core.mjs";
+import {installTransaction,requireTarget,requireThat as need,same,connected,selectedPair,defaultPort,requestConfirmation} from "./core.mjs";
 import {Updater,identityFromText} from "./pxota.js?v=identity-1";
 import {selectedLink,pinnedUpdater} from "./stock-midi.js?v=editor-081";
 import {backupDevice,inspectDevice,verifiedArchive} from "./recovery.js?v=editor-081";
@@ -206,10 +206,23 @@ $("verify-ports").onclick=guarded(async()=>{need(access,"Najpierw połącz USB."
 $("install").onclick=guarded(async()=>{
   need(confirmed,"Najpierw sprawdź wybraną parę MIDI.");
   need(window.showDirectoryPicker,"Wymagana przeglądarka Chrome/Edge z dostępem do folderu kopii.");
+  show("Wybierz folder na pełną kopię zapasową…");
   folder=await window.showDirectoryPicker({mode:"readwrite",id:"dream-synth-backup"});
+  show("Rozpoczynam kontrolę i kopię zapasową. Przewiń do sekcji STATUS, aby śledzić postęp.");
+  log("Wybrano folder kopii. Rozpoczynam kontrolę przed zapisem.");
   const result=await navigator.locks.request("compute-pedal-midi",()=>installTransaction({
     bundle,probe,preflight,backup,recheck,flash,provision,verify,
-    confirm:async()=>window.confirm("Kopia została zweryfikowana. Zainstalować Dream Synth OS na BlackBox Legacy? Zamknij inne edytory MIDI. Nie odłączaj USB ani zasilania. To pierwsza wersja testowa na fizycznym urządzeniu.")
+    confirm:async(first,b,backup)=>{
+      need(backup.verified===true,"Brak zweryfikowanej kopii.");
+      $("backup-name").textContent=backup.name;
+      show("Kopia zweryfikowana. OCZEKIWANIE NA POTWIERDZENIE — poniżej przycisku instalacji.");
+      log("Kopia zweryfikowana; oczekuję na wybór użytkownika. Firmware nie został zapisany.");
+      const accepted=await requestConfirmation($("confirm-update"),$("confirm-yes"),$("confirm-no"),()=>{
+        $("confirm-update").scrollIntoView({block:"center"});$("confirm-no").focus({preventScroll:true});
+      });
+      log(accepted?"Potwierdzono aktualizację. Ponowna kontrola urządzenia.":"Użytkownik anulował aktualizację.");
+      return accepted;
+    }
   }));
   show(result.status==="verified"?"Instalacja i odczyt zwrotny zakończone. Sprawdź brzmienie i przyciski na pedale.":"Anulowano. Nie zapisano firmware.");
 });

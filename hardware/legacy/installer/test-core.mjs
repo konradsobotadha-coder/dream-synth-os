@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from "node:assert/strict";
-import {installTransaction,requireTarget,BASELINE,selectedPair,defaultPort} from "./core.mjs";
+import {installTransaction,requireTarget,BASELINE,selectedPair,defaultPort,requestConfirmation} from "./core.mjs";
 const info={product:"COMPUTE",version:"0.9.6",profile:"Legacy",layout:"LIB6",abi:"1.6",build:BASELINE};
 assert.equal(requireTarget("BlackBox_976",info,"0123456789ab"),"baseline");
 assert.throws(()=>requireTarget("BlackBox_977",info,"0123456789ab"));
@@ -36,3 +36,16 @@ input.state="disconnected";
 assert.throws(()=>selectedPair(access,input.id,output.id));
 assert.equal(defaultPort(access.inputs,input.id),other.id);
 console.log("PASS: explicit port selection with unrelated MIDI drivers, disconnected port refusal");
+
+for(const choice of [false,true]){
+  const panel={hidden:true},yes={disabled:true},no={disabled:true};let shown=0,settled=false;
+  const decision=requestConfirmation(panel,yes,no,()=>shown++).then(v=>{settled=true;return v});
+  await Promise.resolve();
+  assert.equal(settled,false);assert.equal(shown,1);assert.equal(panel.hidden,false);
+  assert.equal(yes.disabled,false);assert.equal(no.disabled,false);
+  (choice?yes:no).onclick();
+  assert.equal(await decision,choice);assert.equal(panel.hidden,true);
+  assert.equal(yes.disabled,true);assert.equal(no.disabled,true);
+  assert.equal(yes.onclick,null);assert.equal(no.onclick,null);
+}
+console.log("PASS: explicit in-page confirmation waits for user, cancel and confirm, no browser popup");

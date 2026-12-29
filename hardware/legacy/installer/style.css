@@ -6,3 +6,5 @@ section{padding:20px 0;border-bottom:1px solid var(--line)}.screen{margin-top:22
 .actions{display:flex;flex-wrap:wrap;gap:12px}button{border:1px solid var(--green);border-radius:3px;background:var(--green);color:#152015;padding:13px 18px;font:700 14px monospace;cursor:pointer}button:first-child{background:transparent;color:var(--green)}button:disabled{opacity:.35;cursor:not-allowed}button:focus-visible{outline:2px solid #fff;outline-offset:3px}.note{font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--lcd);font-size:12px}summary{cursor:pointer}
 
 #ports{margin:18px 0}#ports label{display:block;color:var(--lcd);font-size:13px;font-weight:700}#ports select{display:block;width:100%;margin:4px 0 12px;padding:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:3px}#ports button{margin-bottom:8px}
+
+.confirmation{border:2px solid var(--amber);border-radius:4px;padding:20px;margin-top:18px;background:var(--panel)}.confirmation[hidden]{display:none}.confirmation h2{color:var(--lcd);margin:0;font-size:20px}#backup-name{overflow-wrap:anywhere;font-family:monospace;font-size:13px}

@@ -13,7 +13,8 @@ yet been run against a physical pedal. Do not use it just before a concert.
 4. Click POLACZ USB, grant MIDI SysEx access, select the BlackBox MIDI input
    and output, then click SPRAWDZ POLACZENIE. Check the device profile.
 5. Click INSTALUJ DREAM SYNTH. Choose a private local folder for a new full
-   device backup and confirm only after the verified backup is saved.
+   device backup. Wait for the in-page confirmation panel after the verified
+   backup is saved, then click POTWIERDZ AKTUALIZACJE to start writing.
 6. Keep pedal power and USB connected until the installer verifies firmware,
    all six effect modules, and nine presets. Select and test every preset.
 

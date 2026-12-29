@@ -37,3 +37,22 @@ export async function installTransaction(ops){
   await ops.verify(current,bundle);
   return {status:"verified"};
 }
+
+// A persistent in-page choice. No native confirm popup can suppress the user's
+// response after a long asynchronous backup. Only the explicit button permits writes.
+export function requestConfirmation(panel,yes,no,open){
+  panel.hidden=false;yes.disabled=no.disabled=false;
+  return new Promise(resolve=>{
+    let finished=false;
+    const finish=value=>{
+      if(finished)return;finished=true;
+      yes.disabled=no.disabled=true;
+      yes.onclick=no.onclick=null;
+      panel.hidden=true;
+      resolve(value);
+    };
+    yes.onclick=()=>finish(true);
+    no.onclick=()=>finish(false);
+    open?.();
+  });
+}

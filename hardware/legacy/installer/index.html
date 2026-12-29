@@ -26,6 +26,13 @@
     <button id="verify-ports">SPRAWDŹ POŁĄCZENIE</button>
   </div>
   <div class="actions"><button id="install" disabled>INSTALUJ DREAM SYNTH</button></div>
+  <div id="confirm-update" class="confirmation" hidden aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Kopia zapasowa zweryfikowana</h2>
+    <p id="backup-name"></p>
+    <p>Firmware nie został jeszcze zapisany. Czy chcesz rozpocząć pierwszą testową aktualizację Dream Synth OS na fizycznym BlackBoxie Legacy?</p>
+    <p class="warning">Upewnij się, że urządzenie ma stabilne zasilanie i USB. Nie odłączaj urządzenia ani nie zamykaj instalatora podczas zapisu.</p>
+    <div class="actions"><button id="confirm-no" type="button" disabled>ANULUJ</button><button id="confirm-yes" type="button" disabled>POTWIERDŹ AKTUALIZACJĘ</button></div>
+  </div>
 </section>
 <section><details><summary>Dziennik diagnostyczny</summary><pre id="log"></pre></details><p class="note">Dane i kopie pozostają na Twoim komputerze. Instalator nie wysyła telemetrii. Brak automatycznego kasowania banków użytkownika.</p></section>
 </main>
