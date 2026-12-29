@@ -7,4 +7,6 @@ globalThis.window={addEventListener(){}};
 await import("./install.mjs");
 assert.equal(typeof elements.get("connect").onclick,"function");
 assert.equal(typeof elements.get("install").onclick,"function");
+assert.equal(typeof elements.get("verify-ports").onclick,"function");
+assert.equal(typeof elements.get("midi-in").onchange,"function");
 console.log("PASS browser adapter module graph and event registration (no device)");

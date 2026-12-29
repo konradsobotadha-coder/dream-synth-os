@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {installTransaction,requireTarget,requireThat as need,same} from "./core.mjs";
-import {Updater} from "./pxota.js?v=identity-1";
+import {installTransaction,requireTarget,requireThat as need,same,connected,selectedPair,defaultPort} from "./core.mjs";
+import {Updater,identityFromText} from "./pxota.js?v=identity-1";
 import {selectedLink,pinnedUpdater} from "./stock-midi.js?v=editor-081";
 import {backupDevice,inspectDevice,verifiedArchive} from "./recovery.js?v=editor-081";
 import {readFirmwareInfo} from "./firmware-info.js?v=editor-081";
@@ -16,8 +16,7 @@ const show=(text)=>{$("status").textContent=text;};
 const log=text=>{$("log").textContent+=text+"\n";};
 const u32=(a,i)=>new DataView(a.buffer,a.byteOffset,a.byteLength).getUint32(i,true);
 const equalRows=(a,b)=>a.length===b.length && a.every((p,i)=>p?same(p,b[i]):!b[i]);
-const connected=ports=>[...ports.values()].filter(p=>p.state==="connected");
-let access,updater,folder,busy=false;
+let access,updater,folder,busy=false,confirmed=false;
 async function getBytes(path){const r=await fetch(path,{cache:"no-store"});need(r.ok,"Brak pliku instalatora: "+path);return new Uint8Array(await r.arrayBuffer());}
 async function bundle(){
   const release=JSON.parse(new TextDecoder().decode(await getBytes("release.json")));
@@ -31,28 +30,34 @@ async function bundle(){
   need(items.length===7 && items.filter(x=>x.kind==="llfx").length===6 && bank?.name==="DREAM SYNTH" && bank.positions.filter(Boolean).length===9,"Niepełny bank.");
   return {release,pkg,items,bank};
 }
-function pair(){
-  const ins=connected(access.inputs),outs=connected(access.outputs);
-  need(ins.length===1 && outs.length===1,"Podłącz tylko jeden interfejs MIDI USB; odłącz pozostałe urządzenia MIDI.");
-  return {input:ins[0],output:outs[0]};
+function renderPorts(preferred={}) {
+  for(const [key,ports,id] of [["input",access.inputs,"midi-in"],["output",access.outputs,"midi-out"]]){
+    const select=$(id),previous=preferred[key]?.id??select.value;
+    select.replaceChildren(new Option("Wybierz port",""),...connected(ports).map(p=>new Option((p.name||"MIDI")+" · "+(p.manufacturer||"")+" · "+p.id,p.id)));
+    select.value=defaultPort(ports,previous);
+  }
+  $("ports").hidden=false;
+}
+function pair(){return selectedPair(access,$("midi-in").value,$("midi-out").value);}
+async function readTarget(b,route,link){
+  try{
+    need(link.input.id===route.input.id&&link.output.id===route.output.id,"Zmieniono port MIDI.");
+    const info=await readFirmwareInfo(link,undefined,true);
+    const stage=requireTarget(route.id.text,info,b.release.build);
+    $("device").textContent="BlackBox Legacy · LIB6 / ABI 1.6 · "+(stage==="candidate"?"Dream Synth":"COMPUTE 0.9.6");
+    return {...route,info,stage};
+  }finally{link.close();}
 }
 async function probe(b){
-  const {input,output}=pair();
-  const found=await updater.find(id=>id.text==="BlackBox_976");
-  need(found,"Brak zgodnego BlackBoxa Legacy. Jeśli widzisz tryb loadera, użyj procedury odzyskiwania.");
-  try {
-    need(found.link.input.id===input.id&&found.link.output.id===output.id,"Zmieniono port MIDI.");
-    const info=await readFirmwareInfo(found.link,undefined,true);
-    const stage=requireTarget(found.id.text,info,b.release.build);
-    $("device").textContent="BlackBox Legacy · LIB6 / ABI 1.6 · "+(stage==="candidate"?"Dream Synth":"COMPUTE 0.9.6");
-    return {input,output,id:found.id,name:found.name,info,stage};
-  } finally {found.link.close();}
+  const route={...pair(),id:identityFromText("BlackBox_976")};
+  // Explicit pair only; never send discovery or write commands to other outputs.
+  return readTarget(b,route,await selectedLink(route));
 }
 async function withLink(device,action){
-  const p=pair();
-  need(p.input.id===device.input.id && p.output.id===device.output.id,"Zmiana portu USB. Połącz ponownie.");
+  const p=selectedPair(access,device.input.id,device.output.id);
+  need(p.input===device.input&&p.output===device.output,"Zmiana portu USB. Połącz ponownie.");
   const link=await selectedLink(device);
-  try {return await action(link);} finally {link.close();}
+  try{return await action(link);}finally{link.close();}
 }
 async function inventory(link,b){
   await checkRefresh(link);
@@ -123,7 +128,10 @@ async function flash(first,b){
   await pinned.installOn(await pinned.find(),b.pkg.image,b.release.package.protocolId,(kind,n)=>{
     show("Aktualizacja firmware: "+kind+(typeof n==="number"?" · "+n:""));
   });
-  const result=await probe(b);
+  const back=await pinned.find(id=>id.text==="BlackBox_976");
+  need(back,"Nie potwierdzono powrotu wybranego urządzenia.");
+  const result=await readTarget(b,{input:back.link.input,output:back.link.output,id:back.id},back.link);
+  renderPorts(result);
   need(result.stage==="candidate","Nie potwierdzono kompilacji po restarcie.");
   log("Firmware zainstalowany i wersja odczytana po restarcie.");
   return result;
@@ -174,17 +182,29 @@ async function connect(){
   updater=new Updater(access,()=>{});
 }
 function guarded(action){
-  return async()=>{if(busy)return;busy=true;$("connect").disabled=$("install").disabled=true;
-    try{await action();}catch(e){show("Zatrzymano: "+e.message);log("Nie ponawiaj bez ustalenia stanu urządzenia. Zachowaj kopię.");}
-    finally{busy=false;$("connect").disabled=false;$("install").disabled=!access;}};
+  return async()=>{if(busy)return;busy=true;
+    for(const id of ["connect","verify-ports","install","midi-in","midi-out"])$(id).disabled=true;
+    try{await action();}catch(e){confirmed=false;show("Zatrzymano: "+e.message);log("Nie ponawiaj bez ustalenia stanu urządzenia. Zachowaj kopię.");}
+    finally{busy=false;for(const id of ["connect","verify-ports","midi-in","midi-out"])$(id).disabled=false;$("install").disabled=!confirmed;}};
 }
-$("connect").onclick=guarded(async()=>{
-  show("Łączenie…");await connect();const b=await bundle();
+function invalidate(){
+  confirmed=false;$("install").disabled=true;
+  $("device").textContent="Niezweryfikowane porty";
+  show("Wybierz wejście i wyjście BlackBoxa, następnie sprawdź połączenie.");
+}
+async function verifyPorts(){
+  invalidate();const b=await bundle();
   await navigator.locks.request("compute-pedal-midi",async()=>{const d=await probe(b);await preflight(d,b);});
-  show("Zgodne urządzenie. Można rozpocząć instalację.");
+  confirmed=true;show("Zgodne urządzenie. Można rozpocząć instalację.");
+}
+$("midi-in").onchange=$("midi-out").onchange=invalidate;
+$("connect").onclick=guarded(async()=>{
+  show("Łączenie…");await connect();renderPorts();invalidate();
+  if($("midi-in").value&&$("midi-out").value)await verifyPorts();
 });
+$("verify-ports").onclick=guarded(async()=>{need(access,"Najpierw połącz USB.");await verifyPorts();});
 $("install").onclick=guarded(async()=>{
-  need(access,"Najpierw połącz urządzenie.");
+  need(confirmed,"Najpierw sprawdź wybraną parę MIDI.");
   need(window.showDirectoryPicker,"Wymagana przeglądarka Chrome/Edge z dostępem do folderu kopii.");
   folder=await window.showDirectoryPicker({mode:"readwrite",id:"dream-synth-backup"});
   const result=await navigator.locks.request("compute-pedal-midi",()=>installTransaction({

@@ -6,11 +6,12 @@ yet been run against a physical pedal. Do not use it just before a concert.
 
 1. Unzip the complete artifact.
 2. Connect the powered BlackBox Legacy via USB-C data cable. Close the original
-   COMPUTE editor, DAWs and other MIDI applications. Disconnect other MIDI gear.
+   COMPUTE editor, DAWs and other MIDI applications. Other MIDI ports may remain connected.
 3. Run DreamSynth-Installer.exe (unsigned alpha). Keep its console open.
    The launcher starts a loopback-only local web server and opens the default
    browser. If necessary copy the displayed address into Chrome or Edge.
-4. Click POLACZ USB, grant MIDI SysEx access, and check the device profile.
+4. Click POLACZ USB, grant MIDI SysEx access, select the BlackBox MIDI input
+   and output, then click SPRAWDZ POLACZENIE. Check the device profile.
 5. Click INSTALUJ DREAM SYNTH. Choose a private local folder for a new full
    device backup and confirm only after the verified backup is saved.
 6. Keep pedal power and USB connected until the installer verifies firmware,
@@ -18,7 +19,8 @@ yet been run against a physical pedal. Do not use it just before a concert.
 
 The installer refuses non-Legacy, unknown builds, other NOR profiles, conflicts
 and insufficient space. It does not erase existing banks or replace conflicting
-modules. It adds a DREAM SYNTH bank. Use only one connected MIDI port pair.
+modules. It adds a DREAM SYNTH bank. Writes target only the verified selected pair.
+During reboot, do not connect or disconnect any other MIDI devices.
 The candidate retains the COMPUTE protocol identity for compatibility.
 No telemetry, no Internet server, no upload of your backup.
 

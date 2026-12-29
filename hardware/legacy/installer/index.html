@@ -18,7 +18,14 @@
   <h1>Instalacja Dream Synth OS</h1>
   <p>Wersja testowa dla M-Vave BlackBox Legacy z COMPUTE 0.9.6 / LIB6 / ABI 1.6. Instalator zapisze pełną kopię NOR, zaktualizuje firmware oraz doda bank DREAM SYNTH z dziewięcioma presetami.</p>
   <p class="warning">Pierwszy test na fizycznym urządzeniu. Zamknij inne edytory MIDI i DAW. Nie odłączaj USB ani zasilania podczas aktualizacji. Nie zmieniaj ustawień efektu w czasie instalacji.</p>
-  <div class="actions"><button id="connect">POŁĄCZ USB</button><button id="install" disabled>INSTALUJ DREAM SYNTH</button></div>
+  <div class="actions"><button id="connect">POŁĄCZ USB / ODŚWIEŻ PORTY</button></div>
+  <div id="ports" hidden>
+    <p>Wybierz porty MIDI BlackBoxa (np. USB-Midi lub COMPUTE). Pozostałe interfejsy mogą pozostać podłączone.</p>
+    <label for="midi-in">Wejście MIDI</label><select id="midi-in"></select>
+    <label for="midi-out">Wyjście MIDI</label><select id="midi-out"></select>
+    <button id="verify-ports">SPRAWDŹ POŁĄCZENIE</button>
+  </div>
+  <div class="actions"><button id="install" disabled>INSTALUJ DREAM SYNTH</button></div>
 </section>
 <section><details><summary>Dziennik diagnostyczny</summary><pre id="log"></pre></details><p class="note">Dane i kopie pozostają na Twoim komputerze. Instalator nie wysyła telemetrii. Brak automatycznego kasowania banków użytkownika.</p></section>
 </main>

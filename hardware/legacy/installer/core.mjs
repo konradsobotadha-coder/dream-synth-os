@@ -9,6 +9,16 @@ export function requireTarget(id,info,build){
   requireThat(info.build===BASELINE || info.build===build,"Nieznana kompilacja firmware. Instalacja zatrzymana.");
   return info.build===build?"candidate":"baseline";
 }
+export const connected=ports=>[...ports.values()].filter(p=>p.state==="connected");
+export function selectedPair(access,inputId,outputId){
+  const input=access?.inputs.get(inputId),output=access?.outputs.get(outputId);
+  requireThat(input?.state==="connected"&&output?.state==="connected","Wybierz dostępne wejście i wyjście MIDI BlackBoxa.");
+  return {input,output};
+}
+export function defaultPort(ports,previous){
+  const list=connected(ports);
+  return list.some(p=>p.id===previous)?previous:list.length===1?list[0].id:"";
+}
 export async function installTransaction(ops){
   // No write before package validation, device/space checks, durable backup
   // with readback, explicit user approval, and last-minute revalidation.
