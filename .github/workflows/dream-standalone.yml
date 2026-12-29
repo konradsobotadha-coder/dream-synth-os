@@ -68,6 +68,9 @@ jobs:
           package="$(python3 tools/build_artifacts.py build/m12-unified)"
           sh tools/compumulator.sh run --mode strict --dma 32 --mhz 360 --firmware "$package" --out "$RUNNER_TEMP/dream-base" --save-flash
           node hardware/legacy/qualify-bank.mjs /tmp/dream-presets.json ../diagnostics "$RUNNER_TEMP/dream-base/physical.nor" "$RUNNER_TEMP/dream-seeded.nor" "$RUNNER_TEMP/dream.compute-pack"
+      - name: Build dedicated native Dream OS factory service and pin library sectors
+        working-directory: compute
+        run: node hardware/standalone/build-factory-service.mjs "$RUNNER_TEMP/dream-seeded.nor"
       - name: Strict native emulator screen (all nine presets and two no-Freeze controls)
         working-directory: compute
         run: |
