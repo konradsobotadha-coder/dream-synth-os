@@ -1,9 +1,29 @@
-# Alternative native macOS build – CircleCI
-This is an optional unvalidated Alpha build on a **native Apple Silicon Mac M4 Pro**; Windows VST3 and existing GitHub Actions remain unchanged. No Intel plugin is built. It uses Xcode 26.4.1, the same pinned JUCE release, and targets ARM64 with deployment target macOS 12.0. It checks the component FourCCs, architecture and signature. It deliberately omits host validation (auval, pluginval and JUCE host smoke), per the Alpha build-only request.
+# Native macOS full validation — CircleCI
+
+Alpha 0.5.0 uses the same native Apple Silicon M4 Pro / Xcode 26.4.1
+runner previously used for the build-only fallback. Only arm64 AUv2 is
+built, targeting macOS 12.0. No Intel plug-in or VST3 for Mac is built.
+The public GitHub repository supplies the source; its desktop Actions
+workflow ignores this dedicated branch.
 
 ## Running
-Connect the public repository konradsobotadha-coder/dream-synth-os to a CircleCI Free plan organization, with permission only to this repository. Select the branch alpha-0.5.0-au-circleci and the config at .circleci/config.yml. Start one workflow. No paid plan or credit purchase is required by this config; check the account's free credit balance and resource availability before running.
 
-On success the artifact is Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip under the job's Artifacts tab. Unzip and install the .component under ~/Library/Audio/Plug-Ins/Components. The package is ad-hoc signed, not notarized. Do not treat it as validated until it is actually tested on macOS.
+Select branch alpha-0.5.0-au-circleci in the existing connected CircleCI
+project. This configuration uses the existing job and does not change
+billing or request a paid plan. Actual execution depends on the
+organization's resource eligibility and available credits.
 
-No new credentials, tokens, billing or upload of private files are needed in the repository.
+The workflow checks:
+
+- Native arm64 executable and CoreAudio component identity (aufx/GsYn/Glss).
+- CTest independent DSP, panel, stress, envelope, body and Freeze regressions.
+- Preset bridge round-trip.
+- Ad-hoc signature and freshly installed AU registration.
+- Apple auval; JUCE host scan, editor, input/audio/state and processing.
+- Tracktion pluginval v1.0.4 strictness level 5.
+
+Validation logs are retained even on failure. Only after every check
+passes does the job move the archive into the published artifact path
+Dream-Synth-0.5.0-macOS-arm64-AU.zip. It is not notarized. Unzip and install
+the .component under ~/Library/Audio/Plug-Ins/Components. Compatibility
+with older macOS/individual DAWs still requires testing on those systems.

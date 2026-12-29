@@ -27,31 +27,37 @@ jobs:
           name: Configure AUv2 arm64 only
           command: |
             set -euo pipefail
-            cmake -S desktop/glassynth -B build -DJUCE_ROOT="$PWD/JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DDREAM_SYNTH_FORMATS=AU -DBUILD_TESTING=OFF
+            cmake -S desktop/glassynth -B build -DJUCE_ROOT="$PWD/JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DDREAM_SYNTH_FORMATS=AU -DBUILD_TESTING=ON
       - run:
-          name: Compile only the AU bundle
-          command: cmake --build build --config Release --target Glassynth_AU --parallel 3
-          no_output_timeout: 20m
-      - run:
-          name: Package AU (not host-validated)
+          name: Build AU and complete test targets
           command: |
             set -euo pipefail
+            mkdir -p validation
+            cmake --build build --config Release --parallel 3 2>&1 | tee validation/build.log
+          no_output_timeout: 20m
+      - run:
+          name: CTest desktop UI and DSP regressions
+          command: |
+            set -euo pipefail
+            ctest --test-dir build -C Release --output-on-failure --no-tests=error -E '^dream-au-smoke$' 2>&1 | tee validation/ctest.log
+            python3 desktop/glassynth/test-bowed-bridge.py 2>&1 | tee validation/preset-bridge.log
+      - run:
+          name: Validate installed arm64 AU with auval, JUCE host and pluginval 5
+          command: |
+            set -euo pipefail
+            temp_dir="$(mktemp -d)"
+            bash desktop/glassynth/ci/validate-au.sh build "$temp_dir"
+            # Store the tested AU only after every validation step succeeds.
             mkdir -p dist
-            bundle="build/Glassynth_artefacts/Release/AU/Dream Synth.component"
-            test -d "$bundle"
-            plist="$bundle/Contents/Info.plist"
-            exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")
-            test "$(lipo -archs "$bundle/Contents/MacOS/$exe")" = arm64
-            /usr/libexec/PlistBuddy -c 'Print AudioComponents:0:type' "$plist" | grep -Fx aufx
-            /usr/libexec/PlistBuddy -c 'Print AudioComponents:0:subtype' "$plist" | grep -Fx GsYn
-            /usr/libexec/PlistBuddy -c 'Print AudioComponents:0:manufacturer' "$plist" | grep -Fx Glss
-            codesign --force --deep --sign - "$bundle"
-            codesign --verify --deep --strict "$bundle"
-            ditto -c -k --keepParent "$bundle" dist/Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
-            test -s dist/Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
+            mv Dream-Synth-0.5.0-macOS-arm64-AU.zip dist/
+            test -s dist/Dream-Synth-0.5.0-macOS-arm64-AU.zip
+          no_output_timeout: 20m
       - store_artifacts:
-          path: dist/Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
-          destination: Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
+          path: validation
+          destination: validation
+      - store_artifacts:
+          path: dist/Dream-Synth-0.5.0-macOS-arm64-AU.zip
+          destination: Dream-Synth-0.5.0-macOS-arm64-AU.zip
 workflows:
   au-alpha-arm64:
     jobs:
