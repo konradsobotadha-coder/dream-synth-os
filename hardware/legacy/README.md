@@ -73,7 +73,10 @@ byte to the simulator, not the firmware. These checks are experimental until
 the CI report passes; no real device is touched.
 
 The emulator NOR is provisioned only by copying the 150 exact LIB6 sectors
-from the independently validated synthetic library. The legacy migration
+and the two LIB6 journal sectors (161/162) from the independently validated
+synthetic factory library. The legacy migration
 encoder must not be run on the bootable fixture: LIB5's old sector map overlaps
 the application. All other sectors (including panel settings at 154) are
-checked byte-for-byte unchanged. No updater or physical flash is involved.
+checked byte-for-byte unchanged. The journal replacement is specific to
+factory seeding of a synthetic image and is not authorized for a user update.
+No updater or physical flash is involved.

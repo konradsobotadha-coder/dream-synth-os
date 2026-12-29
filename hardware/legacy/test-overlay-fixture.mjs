@@ -8,11 +8,13 @@ const protectedSectors=[0,1,2,3,163,165,186,187,188,189,190,223,230,238,239,253,
 const base=new Uint8Array(1048576).fill(0xa5);
 const library=new Uint8Array(1048576).fill(0x5a);
 const target=overlayFixture(base,library,pages,protectedSectors);
-for(let s=0;s<256;s++)assert(target.subarray(s*4096,(s+1)*4096).every(x=>x===(pages.includes(s)?0x5a:0xa5)));
+for(let s=0;s<256;s++)assert(target.subarray(s*4096,(s+1)*4096).every(x=>x===((pages.includes(s)||s===161||s===162)?0x5a:0xa5)));
 assert(base.every(x=>x===0xa5));
 assert.throws(()=>overlayFixture(base,library,[...pages.slice(0,-1),72],protectedSectors),/Unsafe LIB6/);
 assert.throws(()=>overlayFixture(base,library,[...pages.slice(0,-1),154],protectedSectors),/Unsafe LIB6/);
 assert.throws(()=>overlayFixture(base,library,[...pages.slice(0,-1),253],protectedSectors),/Unsafe LIB6/);
 assert.throws(()=>overlayFixture(base,library,[...pages.slice(0,-1),191],protectedSectors),/sector count/);
+assert.throws(()=>overlayFixture(base,library,[...pages.slice(0,-1),161],protectedSectors),/Journal/);
+assert.throws(()=>overlayFixture(base,library,[...pages.slice(0,-1),224],protectedSectors),/pinned LIB6/);
 assert.throws(()=>overlayFixture(base.slice(1),library,pages,protectedSectors),/base size/);
 console.log("PASS: synthetic NOR overlay, every sector, application and panel preserved, invalid ranges rejected");

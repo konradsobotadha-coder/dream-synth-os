@@ -90,7 +90,7 @@ let physicalFixtureSeeded=false;
 assert.equal(Boolean(physicalInput),Boolean(physicalOutput));
 if(physicalInput){
   // Inputs and outputs are emulator-generated fixtures only, in runner temp.
-  console.log("Overlaying qualified LIB6 sectors onto emulator NOR");
+  console.log("Overlaying qualified LIB6 sectors and synthetic journal onto emulator NOR");
   const base=new Uint8Array(read(physicalInput));
   // Do not call factoryLibrary(base): its migration encoder erases LIB5
   // pages, including sectors occupied by the Legacy application.
