@@ -42,6 +42,19 @@ jobs:
       - run: JIELI_DEST="$RUNNER_TEMP/jieli" sh tools/setup-toolchain.sh
         working-directory: compute
       - run: echo "JIELI_TOOLCHAIN=$RUNNER_TEMP/jieli/toolchain" >> "$GITHUB_ENV"
+      - name: Inspect native compiler objects before packaging
+        working-directory: compute
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dream-native-diagnostics
+          for mod in pad harmonic chorus delay reverb freeze; do
+            obj="/tmp/dream-native-diagnostics/bowed-$mod.o"
+            "$JIELI_TOOLCHAIN/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -Os -ffreestanding -fno-builtin -Wall -Werror -fno-jump-tables -I sdk/llfx -DLLFX_DYNAMIC_LATENCY=0 -DLLFX_SAMPLE_RATE=48000 -c "modules/pedal-effects/bowed-$mod.c" -o "$obj"
+            echo "=== $mod sections and relocations ==="
+            readelf -SWr "$obj"
+            readelf -sW "$obj"
+          done
       - run: make build/modules/pedal-effects/bowed-pad.llfx build/modules/pedal-effects/bowed-chorus.llfx build/modules/pedal-effects/bowed-reverb.llfx build/modules/pedal-effects/bowed-harmonic.llfx build/modules/pedal-effects/bowed-delay.llfx build/modules/pedal-effects/bowed-freeze.llfx
         working-directory: compute
       - uses: actions/upload-artifact@v4
