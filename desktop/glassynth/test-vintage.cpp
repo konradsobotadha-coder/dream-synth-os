@@ -5,6 +5,9 @@
 #include <cstdio>
 int main(){
     using namespace vintage;
+    static_assert(sasX(920)*2+sasWidth==920, "SAS must be horizontally centered");
+    static_assert(sasX(920)>=389 && sasX(920)+sasWidth<=584, "SAS overlaps header controls");
+    static_assert(sasTop>=8 && sasTop+sasHeight<64, "SAS overlaps the LCD separator");
     assert(segments(0)==0&&segments(.001f)==0&&segments(1)==16&&segments(10)==16);
     assert(segments(std::numeric_limits<float>::quiet_NaN())==0);
     int last=0;
