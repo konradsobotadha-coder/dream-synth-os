@@ -50,7 +50,11 @@ GS_INLINE void sx_control(DreamEnvelope*s,const uint8_t*p,float sr,float attack,
     s->shape+=smooth*(gs_clip(p[SX_SHAPE]*(1.f/63.f),0.f,1.f)-s->shape);
     // Original instrument-inspired formants, no measured/claimed VG8 match.
     // Frequencies and Q are interpolated at control rate; bounded TPT SVFs.
-    const unsigned kind=p[SX_BODY]<=4?p[SX_BODY]:0;
+    // LLFX accepts a single relocation-free text section. On JieLi,
+    // a non-volatile model dispatch is converted to four .Lswitch.table
+    // constants in .rodata even with -fno-jump-tables. Keep selector
+    // loads explicit (same model values, no new DSP operation).
+    volatile unsigned kind=p[SX_BODY]<=4?p[SX_BODY]:0;
     float f1=310.f,f2=990.f,q1=1.6f,q2=2.1f;
     if(kind==2){f1=740.f;f2=1850.f;q1=2.5f;q2=2.6f;}
     else if(kind==3){f1=460.f;f2=1350.f;q1=2.3f;q2=2.8f;}
