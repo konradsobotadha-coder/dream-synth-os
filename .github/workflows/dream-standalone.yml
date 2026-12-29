@@ -76,8 +76,9 @@ jobs:
       - name: Qualify direct factory V20 installation (native USB OTA emulator)
         working-directory: compute
         run: |
-          # Official image is used only as a test input, never bundled or published.
-          curl --fail --location --retry 2 --max-time 180 "https://web.archive.org/web/20260714131521id_/https://yms-file-store.oss-cn-hongkong.aliyuncs.com/software/firmware/BlackBox.fwsc" -o "$RUNNER_TEMP/stock-v20.fwsc"
+          # Byte-identical official V20 from a pinned public mirror; SHA verified below.
+          # Test input only, never executed outside the native emulator, bundled or published.
+          curl --fail --location --retry 2 --max-time 180 "https://raw.githubusercontent.com/entitymar/annblackbox-custom-firmware-installer/0b75cdce5a1b81d9901a9df5b2f7d66a9990faea/firmware/BlackBox_FACTORY_V20.fwsc" -o "$RUNNER_TEMP/stock-v20.fwsc"
           echo "c0fef191b860d3b20f77fc492a24986eef2d12df44bb5e38355684820e26cb08  $RUNNER_TEMP/stock-v20.fwsc" | sha256sum -c -
           emu="$(sh tools/compumulator.sh build)"
           node hardware/standalone/qualify-factory.mjs "$emu" "$RUNNER_TEMP/stock-v20.fwsc" "$RUNNER_TEMP/dream-seeded.nor" "$RUNNER_TEMP/dream-factory" ../diagnostics
