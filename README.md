@@ -13,3 +13,6 @@ Shared original DSP and 33 controls, 9 programs, VST3 (Windows x64 only), AUv2 (
 
 ## Build
 See `.github/workflows/dream-standalone.yml` (firmware + installer) and `.github/workflows/dream-synth-vst3.yml` (desktop). The firmware source overlay and factory data generation are checked into this standalone project; upstream source and licenses are preserved. No commercial recordings are included.
+
+## Current scope and development order
+See [PROJECT-SPEC.md](PROJECT-SPEC.md). Firmware and editor integration take priority over new plugin builds. Revision r2 adds USB editor DSP preset transfer; the native firmware bytes remain unchanged. The editor validates package identity/content and native preset before explicit writing of a saved slot. This feature has offline tests, not physical USB qualification.

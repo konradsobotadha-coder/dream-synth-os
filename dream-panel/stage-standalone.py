@@ -52,3 +52,4 @@ for page in ('index.html','editor.html'):
  p=web/page; s=p.read_text().replace('icons/compute-wordmark.svg','icons/dream-wordmark.svg').replace('alt="COMPUTE"','alt="Dream Synth OS"').replace('width="108" height="24"','width="230" height="42"').replace('width="81" height="18"','width="150" height="28"').replace('COMPUTE — Sound Editor','Dream Synth OS — Sound Editor');p.write_text(s)
 p=web/'installer.webmanifest';s=json.loads(p.read_text());s['name']='Dream Synth OS Firmware Installer';s['short_name']='Dream Synth OS';p.write_text(json.dumps(s,indent=2)+'\n')
 print('Staged',version,'manifest',sha(dest/'manifest.json'),'factory',manifest['dreamFactory']['sha256'])
+subprocess.run([sys.executable,str(project/'dream-panel/install-preset-bridge.py'),str(web)],check=True)

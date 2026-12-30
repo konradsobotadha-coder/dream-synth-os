@@ -37,6 +37,14 @@ jobs:
           python3 tests/package.py build/m12-unified
           python3 tests/package.py build/m12-modern
           make -j2 $(printf 'build/modules/pedal-effects/bowed-%s.llfx ' pad harmonic chorus delay reverb freeze) build/modules/pedal-effects/glassynth.llfx
+          python3 ../dream-panel/test-native-capacity.py .
+          mkdir -p dream-panel
+          cp ../dream-panel/full-chain-check.c dream-panel/
+          for mod in pad harmonic freeze chorus delay reverb; do
+            cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process=${mod}_process -c modules/pedal-effects/bowed-$mod.c -o "$RUNNER_TEMP/dream-$mod.o"
+          done
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx dream-panel/full-chain-check.c "$RUNNER_TEMP"/dream-*.o -lm -o "$RUNNER_TEMP/dream-chain"
+          "$RUNNER_TEMP/dream-chain"
           python3 ../dream-panel/stage-standalone.py .
           cp ../dream-panel/test-standalone.mjs tests/dream-standalone.mjs
           node tests/dream-standalone.mjs
