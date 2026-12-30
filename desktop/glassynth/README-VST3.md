@@ -1,4 +1,6 @@
-# DREAM SYNTH OS — VST3 alpha 0.3.0
+# DREAM SYNTH OS — VST3 dla Windows (historyczna dokumentacja alpha 0.3.0)
+
+**Od wersji 0.6.0 na macOS wspierany jest wyłącznie [AU](README-AU.md).**
 
 Samodzielny projekt źródłowy wtyczki. Jest to **efekt gitarowy audio** (mono lub stereo), nie instrument MIDI.
 Wykorzystuje ten sam kod DSP i dziewięć parametrów co LLFX 0.2.0. Identyfikator VST3 oraz format DreamSynth-2 pozostają bez zmian. Wygląd nawiązuje do interfejsu Dream Synth OS na BlackBoxie.
@@ -20,14 +22,7 @@ Wykorzystuje ten sam kod DSP i dziewięć parametrów co LLFX 0.2.0. Identyfikat
 4. Nie traktuj zielonego buildu jako testu DAW ani jako oficjalnie podpisanego wydania.
 
 ## Wariant B — lokalnie
-CMake 3.22+, Git, zainstalowane Xcode/Command Line Tools (macOS) albo Visual Studio 2022 z Desktop development with C++ (Windows). CMake pobiera przypiętą wersję JUCE; można zamiast tego podać -DJUCE_ROOT=/ścieżka/do/JUCE.
-
-macOS:
-```sh
-cmake -S desktop/glassynth -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
-cmake --build build --config Release --parallel 2
-ctest --test-dir build -C Release --output-on-failure
-```
+CMake 3.22+, Git, Visual Studio 2022 z Desktop development with C++ (Windows). CMake pobiera przypiętą wersję JUCE; można zamiast tego podać -DJUCE_ROOT=/ścieżka/do/JUCE.
 
 Windows (PowerShell):
 ```powershell
@@ -38,7 +33,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 Wynik: build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3 (pełny bundle).
 Umieść pełny folder .vst3 w katalogu wtyczek VST3 używanym przez DAW, uruchom ponowne skanowanie, dodaj Dream Synth jako efekt audio na kanale gitary.
-Na macOS kompilacja CI stosuje podpis ad hoc, bez notarization; na Windows nie ma podpisu wydawcy.
+Na Windows nie ma podpisu wydawcy.
 
 ## Stan weryfikacji
 PASS: test modelu panelu (mapowanie wszystkich parametrów, przyciski, tryb edycji, trzy presety), kontrola manifestu i pełne istniejące testy hostowego DSP. W tej sesji nie ma CMake, JUCE, SDK macOS ani kompilatora Windows; próba pobrania JUCE nie powiodła się. Workflow, integracja JUCE, widok natywnego okna i binaria dla obu OS nie zostały uruchomione. Presety nie zostały dostrojone odsłuchowo do referencji. Nie dystrybuować jako zweryfikowanego produktu.

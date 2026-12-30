@@ -9,7 +9,7 @@ Independent GPL-3.0-only guitar-driven synth firmware for M-VAVE BlackBox, based
 - **EXPERIMENTAL:** native link and structural/host/offline migration tests are not physical pedal qualification. Actual display, CPU/DMA, audio, BLE/USB, real stock install and restoration remain unverified. Only test on a recoverable device; make and retain a full stock backup first.
 
 ## Desktop
-Shared original DSP and 33 controls, 9 programs, VST3 (Windows x64 and macOS Apple Silicon), AUv2 (macOS Apple Silicon), JSON preset bridge, retro LCD editor. Direct USB synchronization is not implemented. See the GitHub Actions run for actual binary artifact status; source alone is not a ready-to-load plugin.
+Shared original DSP and 33 controls, 9 programs, VST3 (Windows x64 only), AUv2 (macOS Apple Silicon only), JSON preset bridge, retro LCD editor. Direct USB synchronization is not implemented. See the GitHub Actions run for actual binary artifact status; source alone is not a ready-to-load plugin.
 
 ## Build
 See `.github/workflows/dream-standalone.yml` (firmware + installer) and `.github/workflows/dream-synth-vst3.yml` (desktop). The firmware source overlay and factory data generation are checked into this standalone project; upstream source and licenses are preserved. No commercial recordings are included.

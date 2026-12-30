@@ -11,7 +11,7 @@ BlackBox wymaga zgodnego COMPUTE ABI 1.4 i Micro Presets, nie stock ANN. Z katal
 sh tools/setup-toolchain.sh
 make build/modules/pedal-effects/glassynth.llfx
 ```
-VST3 wymaga JUCE 8, CMake 3.22+, Visual Studio C++ albo Xcode. Na macOS opcjonalnie dodaj `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"`.
+Od wersji 0.6.0 VST3 jest wyłącznie dla Windows (JUCE 8, CMake 3.22+, Visual Studio C++). Kompilacja macOS to wyłącznie [AU](README-AU.md).
 ```sh
 cmake -S desktop/glassynth -B build/glassynth-vst -DJUCE_ROOT="/path/to/JUCE" -DCMAKE_BUILD_TYPE=Release
 cmake --build build/glassynth-vst --config Release

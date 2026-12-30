@@ -3,6 +3,21 @@ project(DreamSynthOS VERSION 0.6.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(CTest)
+
+# Product policy: macOS ships AU only; Windows ships VST3 only.
+# Reject stale cache values and explicit mixed-format builds before fetching JUCE.
+if(APPLE)
+  set(DREAM_SYNTH_FORMATS AU CACHE STRING "Plugin format (macOS: AU only)")
+  if(NOT DREAM_SYNTH_FORMATS STREQUAL "AU")
+    message(FATAL_ERROR "Dream Synth OS on macOS supports AU only; configure with -DDREAM_SYNTH_FORMATS=AU")
+  endif()
+else()
+  set(DREAM_SYNTH_FORMATS VST3 CACHE STRING "Plugin format")
+  if(NOT DREAM_SYNTH_FORMATS STREQUAL "VST3")
+    message(FATAL_ERROR "Dream Synth OS outside macOS supports VST3 only")
+  endif()
+endif()
+
 option(DREAM_SYNTH_FETCH_JUCE "Fetch pinned JUCE if no installed/local copy" ON)
 if(DEFINED JUCE_ROOT)
   add_subdirectory("${JUCE_ROOT}" JUCE)
@@ -19,15 +34,6 @@ else()
   endif()
 endif()
 
-# Native effect format per OS (explicit override available for development).
-if(APPLE)
-  set(DREAM_SYNTH_FORMATS AU CACHE STRING "Plugin formats")
-else()
-  set(DREAM_SYNTH_FORMATS VST3 CACHE STRING "Plugin formats")
-endif()
-if(NOT APPLE AND "AU" IN_LIST DREAM_SYNTH_FORMATS)
-  message(FATAL_ERROR "Audio Units require macOS")
-endif()
 juce_add_plugin(Glassynth COMPANY_NAME "Dream Synth OS"
   BUNDLE_ID org.glassynth.effect PLUGIN_MANUFACTURER_CODE Glss PLUGIN_CODE GsYn
   FORMATS ${DREAM_SYNTH_FORMATS} AU_MAIN_TYPE kAudioUnitType_Effect PRODUCT_NAME "Dream Synth"
