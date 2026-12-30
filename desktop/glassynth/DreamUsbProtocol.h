@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <numeric>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -13,7 +14,7 @@ namespace dreamusb {
 using Bytes=std::vector<uint8_t>;
 using Values=std::array<int,33>;
 using Modules=std::array<Bytes,10>;
-using Names=std::array<std::string,40>;
+using Names=std::array<std::optional<std::string>,40>;
 inline void require(bool b,const char* s){if(!b)throw std::runtime_error(s);}
 inline uint32_t get(const Bytes& b,size_t p,size_t n=4){
     require(n<=4&&p+n<=b.size(),"Truncated USB data");uint32_t x=0;
@@ -87,16 +88,16 @@ inline Values decode(const Bytes& b,const Modules& modules){
     }
     return v;
 }
-struct Directory{uint32_t bank;Names names;};
+struct Directory{uint32_t bank,library;Names names;};
 using Exchange=std::function<Bytes(uint8_t,uint16_t,const Bytes&)>;
 inline Directory directory(const Exchange& x){
     auto state=x(35,0,{});require(state.size()>=117&&state.size()<=132,"Invalid device state");
-    Directory d{get(state,4),{}};auto rev=le(get(state,0));
+    Directory d{get(state,4),get(state,8),{}};auto rev=le(get(state,0));
     for(unsigned first=0;first<40;){auto b=x(37,uint16_t(256+first),rev);
         require(!b.empty()&&(b.size()-1)%18==0&&b[0]>first&&b[0]<=40,"Invalid preset directory");
-        for(size_t i=1;i<b.size();i+=18){require(b[i]>=first&&b[i]<b[0]&&d.names[b[i]].empty(),"Invalid preset slot");size_t j=i+1;while(j<i+18&&b[j])++j;require(j<=i+17,"Invalid preset name");d.names[b[i]]=std::string(b.begin()+i+1,b.begin()+j);}
+        for(size_t i=1;i<b.size();i+=18){require(b[i]>=first&&b[i]<b[0]&&!d.names[b[i]].has_value(),"Invalid preset slot");size_t j=i+1;while(j<i+18&&b[j])++j;require(j<=i+17,"Invalid preset name");require(std::all_of(b.begin()+i+1,b.begin()+j,[](auto x){return x>=32&&x<=126;}),"Invalid slot name");d.names[b[i]]=std::string(b.begin()+i+1,b.begin()+j);}
         first=b[0];}
-    auto after=x(35,0,{});require(after.size()>=117&&get(after,0)==get(state,0)&&get(after,4)==d.bank,"Bank changed during refresh");return d;
+    auto after=x(35,0,{});require(after.size()>=117&&get(after,0)==get(state,0)&&get(after,4)==d.bank&&get(after,8)==d.library,"Bank or library changed during refresh");return d;
 }
 inline Bytes read(const Exchange& x,int slot,uint32_t bank){require(slot>=0&&slot<40,"Invalid slot");Bytes result;for(unsigned off=0;off<1260;off+=128){auto req=le(bank);req.push_back(uint8_t(off));req.push_back(uint8_t(off>>8));auto b=x(33,uint16_t(slot),req);require(b.size()==std::min(128u,1260-off),"Incomplete LLP6");append(result,b);}return result;}
 inline void verify(const Exchange& x,const std::function<Exchange()>& newTransaction,const Values& v,const Modules& modules){

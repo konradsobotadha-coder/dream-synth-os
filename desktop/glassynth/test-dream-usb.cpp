@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "DreamUsbProtocol.h"
 #include <fstream>
+#include <iterator>
+#include <utility>
 #include <iostream>
 using namespace dreamusb;
 #include "DreamUsbFixtures.h"
@@ -35,8 +37,8 @@ int main(int argc,char** argv){
   verify(catalog,factory,fixtures[0].first,m);require(transactions==5,"Five module transactions");
   corrupt=true;bool bad=false;try{verify(catalog,factory,fixtures[0].first,m);}catch(...){bad=true;}require(bad,"Corrupt module accepted");
   int stateCalls=0;bool changed=false;
-  Exchange dir=[&](uint8_t op,uint16_t pos,const Bytes& req){if(op==35){Bytes b(117);set(b,0,42+(changed&&stateCalls++>0));set(b,4,123);return b;}require(op==37&&pos==256&&get(req,0)==42,"Directory request");Bytes b(19);b[0]=40;b[1]=0;b[2]='X';return b;};
-  auto listing=directory(dir);require(listing.bank==123&&listing.names[0]=="X"&&listing.names[39].empty(),"Directory mismatch");
+  Exchange dir=[&](uint8_t op,uint16_t pos,const Bytes& req){if(op==35){Bytes b(117);set(b,0,42+(changed&&stateCalls++>0));set(b,4,123);return b;}require(op==37&&pos==256&&get(req,0)==42,"Directory request");Bytes b(37);b[0]=40;b[1]=0;b[2]='X';b[19]=1;return b;};
+  auto listing=directory(dir);require(listing.bank==123&&listing.names[0]==std::optional<std::string>("X")&&listing.names[1].has_value()&&listing.names[1]->empty()&&!listing.names[39],"Directory mismatch");
   changed=true;bad=false;try{directory(dir);}catch(...){bad=true;}require(bad,"Stale directory accepted");
   auto downloaded=read([&](uint8_t op,uint16_t slot,const Bytes& req){require(op==33&&slot==7&&get(req,0)==123,"Read request");auto at=get(req,4,2);return Bytes(file.begin()+at,file.begin()+std::min<size_t>(file.size(),at+128));},7,123);require(downloaded==file,"Native chunk read");
 

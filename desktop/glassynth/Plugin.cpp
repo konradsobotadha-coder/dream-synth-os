@@ -525,7 +525,7 @@ private:
         DreamSyncClient::put(req,"preset",juce::JSON::parse(processor.exportJson()));DreamSyncClient::put(req,"confirm",true);
         stagedWrite=req;deviceSend.setButtonText("CONFIRM SEND");
         const auto old=deviceNames[deviceSlots.getSelectedId()-1];
-        bridgeMessage((old.isVoid()?juce::String("Save to empty slot"):juce::String("Overwrite ")+old.toString())+
+        bridgeMessage((old.isVoid()?juce::String("Save to empty slot"):juce::String("Overwrite ")+(old.toString().isEmpty()?juce::String("UNNAMED"):old.toString()))+
             " P"+juce::String(deviceSlots.getSelectedId()-1).paddedLeft('0',2)+" with "+name+"? Stop playing, then confirm. Snapshot captured.");
     }
     bool installDeviceList(const juce::var& value,int keep){
@@ -534,7 +534,7 @@ private:
         if(!list||list->size()!=40||session.isEmpty()||session.length()>100||(!bank.isInt()&&!bank.isInt64())||n<0||n>0xffffffffLL)return false;
         for(auto item:*list)if(!item.isVoid()&&(!item.isString()||item.toString().length()>16))return false;
         deviceSession=session;deviceBank=bank;deviceNames=*list;deviceSlots.clear(juce::dontSendNotification);
-        for(int i=0;i<40;i++)deviceSlots.addItem("P"+juce::String(i).paddedLeft('0',2)+"  "+(deviceNames[i].isVoid()?juce::String("EMPTY"):deviceNames[i].toString()),i+1);
+        for(int i=0;i<40;i++)deviceSlots.addItem("P"+juce::String(i).paddedLeft('0',2)+"  "+(deviceNames[i].isVoid()?juce::String("EMPTY"):(deviceNames[i].toString().isEmpty()?juce::String("UNNAMED"):deviceNames[i].toString())),i+1);
         if(keep>=1&&keep<=40)deviceSlots.setSelectedId(keep,juce::dontSendNotification);
         return true;
     }

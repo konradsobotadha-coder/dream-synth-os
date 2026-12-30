@@ -42,9 +42,9 @@ private:
     using Bytes=dreamusb::Bytes;
     using Clock=std::chrono::steady_clock;
     static dreamusb::Modules modules(){
-        const std::array<const char*,10> names{"bowed_pad_llfx","bowed_harmonic_llfx","velvet_reed_llfx","broken_glass_llfx","deep_resonance_llfx","vintage_poly_llfx","bowed_freeze_llfx","bowed_chorus_llfx","bowed_delay_llfx","bowed_reverb_llfx"};
+        const std::array<const char*,10> names{"bowed-pad.llfx","bowed-harmonic.llfx","velvet-reed.llfx","broken-glass.llfx","deep-resonance.llfx","vintage-poly.llfx","bowed-freeze.llfx","bowed-chorus.llfx","bowed-delay.llfx","bowed-reverb.llfx"};
         dreamusb::Modules m;
-        for(size_t i=0;i<names.size();++i){int n=0;auto p=DreamUsbModules::getNamedResource(names[i],n);dreamusb::require(p&&n>0,"Embedded Dream module unavailable");auto b=reinterpret_cast<const uint8_t*>(p);m[i]=Bytes(b,b+n);}
+        for(size_t i=0;i<names.size();++i){int n=0;const char* p=nullptr;for(int j=0;j<DreamUsbModules::namedResourceListSize;++j)if(std::string(DreamUsbModules::originalFilenames[j])==names[i]){p=DreamUsbModules::getNamedResource(DreamUsbModules::namedResourceList[j],n);break;}dreamusb::require(p&&n>0,"Embedded Dream module unavailable");auto b=reinterpret_cast<const uint8_t*>(p);m[i]=Bytes(b,b+n);}
         return m;
     }
     static bool available(const juce::Array<juce::MidiDeviceInfo>& ports,const juce::String& id){for(auto p:ports)if(p.identifier==id)return true;return false;}
@@ -104,7 +104,7 @@ private:
     }
     juce::var listResult(const dreamusb::Directory& dir){
         auto r=object();put(r,"ok",true);put(r,"session",session);put(r,"bank",juce::var(juce::int64(dir.bank)));put(r,"firmware","0.7.1");
-        juce::Array<juce::var> a;for(auto& n:dir.names)a.add(n.empty()?juce::var{}:juce::var(juce::String::fromUTF8(n.data(),int(n.size()))));put(r,"names",juce::var(a));return r;
+        juce::Array<juce::var> a;for(auto& n:dir.names)a.add(!n?juce::var{}:juce::var(juce::String::fromUTF8(n->data(),int(n->size()))));put(r,"names",juce::var(a));return r;
     }
     juce::var execute(const juce::var& req){
         using namespace dreamusb;
@@ -115,26 +115,29 @@ private:
         checkPorts();firmware(x);auto before=directory(x);
         auto slot=int(req.getProperty("slot",-1));auto bank=juce::int64(req.getProperty("bank",-1));
         require(slot>=0&&slot<40&&bank==before.bank,"Bank changed. Refresh first.");
-        auto expected=req.getProperty("expectedName",{}).toString().toStdString();require(before.names[slot]==expected,"Slot changed. Refresh first.");
+        auto rawName=req.getProperty("expectedName",{});std::optional<std::string> expected;if(!rawName.isVoid()){require(rawName.isString(),"Invalid slot name");expected=rawName.toString().toStdString();}require(before.names[slot]==expected,"Slot changed. Refresh first.");
         auto m=modules();
         if(op=="read"){
-            require(!expected.empty(),"Slot is empty");auto v=decode(dreamusb::read(x,slot,before.bank),m);verify(x,[this]{return transaction();},v,m);
-            auto after=directory(x);require(after.bank==before.bank&&after.names[slot]==expected,"Bank changed during read");
-            auto r=object();put(r,"ok",true);put(r,"preset",preset(v));put(r,"name",juce::String(expected));return r;
+            require(expected.has_value(),"Slot is empty");auto v=decode(dreamusb::read(x,slot,before.bank),m);verify(x,[this]{return transaction();},v,m);
+            auto after=directory(x);require(after.bank==before.bank&&after.library==before.library&&after.names[slot]==expected,"Bank changed during read");
+            auto r=object();put(r,"ok",true);put(r,"preset",preset(v));put(r,"name",juce::String(*expected));return r;
         }
         require(bool(req.getProperty("confirm",false)),"Explicit overwrite confirmation required");
         auto name=req.getProperty("name",{}).toString().toStdString();auto v=values(req.getProperty("preset",{}));auto b=encode(v,name,m);
         verify(x,[this]{return transaction();},v,m);transfer(transaction(),b,53);
-        auto fresh=directory(x);require(fresh.bank==before.bank&&fresh.names[slot]==expected,"Bank changed. No write sent.");
+        auto fresh=directory(x);require(fresh.bank==before.bank&&fresh.library==before.library&&fresh.names[slot]==expected,"Bank changed. No write sent.");
         checkPorts();Bytes payload{uint8_t(slot)};append(payload,le(fresh.bank));
         // No retries or auto-recall. A new bank generation is checked by the firmware at commit.
-        transfer(transaction(),b,52,payload);
-        auto after=directory(x);require(after.names[slot]==name&&decode(dreamusb::read(x,slot,after.bank),m)==v,"Write acknowledged but read-back differs. Refresh.");
-        auto r=listResult(after);put(r,"verified",true);return r;
+        try{
+            transfer(transaction(),b,52,payload);
+            auto after=directory(x);auto actual=dreamusb::read(x,slot,after.bank);require(after.library==fresh.library&&after.names[slot]==std::optional<std::string>(name)&&actual==b&&decode(actual,m)==v,"Read-back differs");
+            auto r=listResult(after);put(r,"verified",true);return r;
+        }catch(const std::exception& e){throw std::runtime_error(std::string("Write outcome unverified. Refresh before retry: ")+e.what());}
     }
     void run(const juce::var& req) {
         juce::var r;deadline=Clock::now()+std::chrono::seconds(90);
         try{
+            std::unique_lock<std::mutex> processLock(processUsbMutex,std::try_to_lock);requireLock(processLock.owns_lock());
             juce::InterProcessLock lock("DreamSynthOS-NativeUSB-PresetSync-v1");
             requireLock(lock.enter(0));struct Leave{juce::InterProcessLock& l;~Leave(){l.exit();}} leave{lock};
             r=execute(req);
@@ -144,6 +147,7 @@ private:
         running=false;
     }
     static void requireLock(bool ok){dreamusb::require(ok,"Another Dream Synth instance is using USB");}
+    inline static std::mutex processUsbMutex;
     std::atomic<bool> running{false},stopping{false};std::thread worker;
     std::mutex resultMutex,midiMutex;std::condition_variable cv;std::deque<Bytes> incoming;std::optional<juce::var> result;
     juce::String inputId,outputId,session;juce::Random random;Clock::time_point deadline{};

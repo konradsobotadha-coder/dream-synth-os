@@ -6,6 +6,7 @@ on:
       - 'alpha-0.5.0-au-circleci'
     paths:
       - 'desktop/glassynth/**'
+      - 'blackbox/web/modules/dream/**'
       - 'dream-panel/dream_logo.h'
       - 'modules/pedal-effects/glassynth-core.h'
       - 'modules/pedal-effects/bowed-*'
