@@ -7,12 +7,13 @@ const archivedModern = "m12-modern-01";
 // tools/stage_firmware.py inserts immutable release entries from the firmware header.
 const release = (version, digest) => ({version, digest, title:"COMPUTE "+version, series:"M12", paired:true});
 const builds = [
-  {...release("0.9.6-dream.0.7.1", "881f635f7a356a67e7d4b66ccf6fa28ed44e2169dd001911e056348c90405411"), displayLabel:"Dream Synth OS 0.7.1-alpha"},
+  {...release("0.9.6-dream.0.9.0-beta.1", "9ba5417044981f1bc2da47f2d0699b1ef7d273e8decf90b346a24ea1dbbadb3a"), displayLabel:"Dream Synth OS 0.9.0-beta.1"},
 ];
 export const defaultVersion = builds[0].version;
 export const rollbackVersion = "0.9.4";
 // Only an exact, explicit version link can select rollback or testing.
 const testing = [
+  {...release("0.9.6-dream.0.7.1", "881f635f7a356a67e7d4b66ccf6fa28ed44e2169dd001911e056348c90405411"), displayLabel:"Dream Synth OS 0.7.1-alpha"},
   {...release("0.9.6-dream.0.7.0", "29e5259fd62862335d5bb2f4ea9962ab9d6c594869649d3d16a386eeb8044a77"), displayLabel:"Dream Synth OS 0.7.0-alpha"},
   {...release("0.9.6-dream.0.6.2", "a5ca96dc03f705376274c69fe9d9d6034c8a3d3cda66bcb588270078e509dc2e"), displayLabel:"Dream Synth OS 0.6.2-alpha"},
 ];

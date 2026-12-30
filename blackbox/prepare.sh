@@ -14,4 +14,4 @@ cp "$project/blackbox/tests/installer-dream070.mjs" "$target/tests/"
 cp "$project/blackbox/tests/test-dream-sync.mjs" "$target/tests/"
 cp "$project/dream-panel/test-standalone.mjs" "$target/tests/dream-standalone.mjs"
 git -C "$target" add firmware sdk third_party tools Makefile modules
-git -C "$target" -c user.name='Dream Synth build' -c user.email='build@example.invalid' commit -m 'Dream Synth OS 0.7.1-alpha native source'
+git -C "$target" -c user.name='Dream Synth build' -c user.email='build@example.invalid' commit -m 'Dream Synth OS 0.9.0-beta.1 native source'

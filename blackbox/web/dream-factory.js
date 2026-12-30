@@ -8,7 +8,7 @@ const require=(ok,msg)=>{if(!ok)throw Error('Dream factory: '+msg);};
 export async function prepareDreamFactory(bytes,digest){
   require(await sha256hex(bytes)===digest,'kit SHA-256 mismatch');
   const kit=JSON.parse(new TextDecoder().decode(bytes));
-  require(kit.format===1&&((kit.modules.length===7&&kit.presets.length===12)||(kit.modules.length===11&&kit.presets.length===16)),'invalid kit');
+  require(kit.format===1&&((kit.modules.length===7&&kit.presets.length===12)||(kit.modules.length===11&&kit.presets.length===16)||(kit.modules.length===10&&kit.presets.length===13)),'invalid kit');
   const images=new Map();
   for(const row of kit.modules){
     const file=Uint8Array.from(atob(row.bytes),c=>c.charCodeAt(0)), meta=checkModule(file);

@@ -1,5 +1,13 @@
 # Change log
 
+## 0.9.0-beta.1 — feature freeze / controlled beta candidate
+
+- One sound engine and 33 shared controls: six models and ten native modules, thirteen matched Dream presets; legacy chains retained only in existing libraries/recovery.
+- Shared VINTAGE chorus v5: low-rate drift and bounded wet-only tape character; unchanged direct path.
+- Direct USB bank selection (no discard of dirty sound), Dream bank backup and verified restore into a new bank; explicit confirmations.
+- Desktop audio-thread snapshot prevents partially applied bulk presets; old engine parameters retained during single-engine fade.
+- Firmware Legacy/Modern built and package checks passed; physical and desktop-host validation remain mandatory.
+
 ## 0.7.2-alpha — desktop USB preset manager
 
 - Refresh/read/send saved presets directly through native USB-MIDI from VST3/AU, without a companion application, using the established SysEx API. Explicit write confirmation, bank/session guards, deadline, package validation and read-back.

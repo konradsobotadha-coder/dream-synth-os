@@ -1420,9 +1420,9 @@
       "sha256": "0d795df173572c75fd4686273876caf4a7261cad0e0e22cd7a0ee5554e5c9cb0",
       "packageBytes": 11508,
       "stateBytes": 1000,
+      "splitStateBytes": 0,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE",
-      "splitStateBytes": 0
+      "origin": "COMPUTE"
     },
     {
       "id": 1113016403,
@@ -1433,9 +1433,9 @@
       "sha256": "50b5dfa358b9f5827d05e3df23911048458abc1199efc25937b89b6f565f3621",
       "packageBytes": 8650,
       "stateBytes": 616,
+      "splitStateBytes": 0,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE",
-      "splitStateBytes": 0
+      "origin": "COMPUTE"
     },
     {
       "id": 1113015898,
@@ -1446,22 +1446,22 @@
       "sha256": "c439aa113d4b3bc3889f286c7461680e9ced15231d27fc8f0e546ae2a38cc5f4",
       "packageBytes": 1008,
       "stateBytes": 46132,
+      "splitStateBytes": 0,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE",
-      "splitStateBytes": 0
+      "origin": "COMPUTE"
     },
     {
       "id": 1113015112,
-      "version": 4,
+      "version": 5,
       "name": "BOW CHORUS",
       "category": "MOD",
       "file": "dream/bowed-chorus.llfx",
-      "sha256": "8a6241313229a326a043be4d24d94b9ae9f06880a4a4b7982572df37c810f0a4",
-      "packageBytes": 1924,
-      "stateBytes": 4656,
+      "sha256": "3c64cbbf78ba6f7e2eeae76a2ee967bf3bce99e400f2e0bd03431159b0f43672",
+      "packageBytes": 2076,
+      "stateBytes": 4660,
+      "splitStateBytes": 0,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE",
-      "splitStateBytes": 0
+      "origin": "COMPUTE"
     },
     {
       "id": 1113015372,
@@ -1472,9 +1472,9 @@
       "sha256": "e46cbd47850b043eff6b3f00cec71c4eca07c67090034cd44274f8ee7315c784",
       "packageBytes": 1332,
       "stateBytes": 15660,
+      "splitStateBytes": 0,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE",
-      "splitStateBytes": 0
+      "origin": "COMPUTE"
     },
     {
       "id": 1113018966,
@@ -1485,9 +1485,9 @@
       "sha256": "d85a67149d9668df48c01cb9c6038d79aa78a491dcbea53968662bc99ddc07db",
       "packageBytes": 1446,
       "stateBytes": 15436,
+      "splitStateBytes": 0,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE",
-      "splitStateBytes": 0
+      "origin": "COMPUTE"
     },
     {
       "id": 1146290177,
@@ -1498,9 +1498,9 @@
       "sha256": "b85eadaf7bd0360dbf26e2fc523d57c8052e2507ee500dd51bb7c319fbf2e637",
       "packageBytes": 10460,
       "stateBytes": 1168,
+      "splitStateBytes": 0,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE",
-      "splitStateBytes": 0
+      "origin": "COMPUTE"
     },
     {
       "id": 1146290178,
@@ -1511,9 +1511,9 @@
       "sha256": "e32338e16c30badee9bea693a3b19be1ef35ec3af8a8d8360afde645c48998b3",
       "packageBytes": 10600,
       "stateBytes": 1168,
+      "splitStateBytes": 0,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE",
-      "splitStateBytes": 0
+      "origin": "COMPUTE"
     },
     {
       "id": 1146290179,
@@ -1524,9 +1524,9 @@
       "sha256": "f06e6586fd2141d5ce800f41c8dd3981403a2a7fe5fee9c7c7a2bf8db66f0300",
       "packageBytes": 13720,
       "stateBytes": 1168,
+      "splitStateBytes": 0,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE",
-      "splitStateBytes": 0
+      "origin": "COMPUTE"
     },
     {
       "id": 1146290180,
@@ -1537,9 +1537,9 @@
       "sha256": "268162edfe21679da1b4b42ee5cd792b8ce56c0458adb3cb303e368f1d952311",
       "packageBytes": 13544,
       "stateBytes": 1168,
+      "splitStateBytes": 0,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE",
-      "splitStateBytes": 0
+      "origin": "COMPUTE"
     }
   ]
 }

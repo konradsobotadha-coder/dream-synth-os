@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "llfx.h"
 #include "bowed-fx.h"
-_Static_assert(sizeof(BowChorus)==4656,"state_bytes");
+_Static_assert(sizeof(BowChorus)==4660,"state_bytes");
 void llfx_process(void *memory,const uint8_t*p,int32_t*pcm,unsigned frames){
     for(unsigned i=0;i<frames;i++){
         float l=pcm[2*i]*(1.f/LLFX_FS),r=pcm[2*i+1]*(1.f/LLFX_FS);

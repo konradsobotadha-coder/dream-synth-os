@@ -17,9 +17,11 @@ static const char* const bp_names[BP_COUNT]={"Mix","Texture","Overtone","Tone","
 static const char* const bp_ids[BP_COUNT]={"mix","drive","octave","tone","sweep","attack","release","level","resonance","chorus_on","chorus_mix","chorus_rate","chorus_depth","reverb_on","reverb_mix","reverb_decay","reverb_damp","synth_mode","delay_on","delay_mix","delay_time","delay_feedback","sensitivity","velvet","harmonic_balance","legato","sustain","low_focus","body_resonance","harmonic_shape","vintage_chorus","freeze_hold","freeze_mix"};
 static int bp_max(int i){if(i==BP_MODE)return BP_MODEL_COUNT-1;if(i==BP_BODY)return 4;if(i==BP_SHAPE)return 63;return i==BP_CH_ON||i==BP_RV_ON||i==BP_MODE||i==BP_DL_ON||i==BP_LEGATO||i==BP_VINTAGE||i==BP_FREEZE_ON?1:100;}
 #include <atomic>
+#include <algorithm>
 #include "PanelModel.h"
 #include "VintagePanel.h"
 #include "DreamSyncClient.h"
+#include "PresetLatch.h"
 #include "../../dream-panel/dream_logo.h"
 #include "BinaryData.h"
 
@@ -31,7 +33,7 @@ public:
         engineModel=new juce::AudioParameterInt(juce::ParameterID("engine_model",1),"Extended Engine",0,4,0);addParameter(engineModel);
     }
     const juce::String getName() const override { return "Dream Synth"; }
-    void prepareToPlay(double sr,int) override { rate=(float)(std::isfinite(sr)&&sr>=8000.0?sr:48000.0); state={}; harmonic={}; hybrid={}; lastMode=-1;modeFade=1.f; chorus={}; delay={}; reverb={}; freeze.rate=0.f; resetFreeze.store(false); setLatencySamples(0); inputPeak.store(0); outputPeak.store(0); }
+    void prepareToPlay(double sr,int) override { rate=(float)(std::isfinite(sr)&&sr>=8000.0?sr:48000.0); state={}; harmonic={}; hybrid={}; lastMode=-1;modeFade=1.f;{PresetLatch<BP_COUNT>::Snapshot initial{};for(int i=0;i<BP_COUNT;++i)initial[i]=uint8_t(value(i));presetLatch.reset(initial);} chorus={}; delay={}; reverb={}; freeze.rate=0.f; resetFreeze.store(false); setLatencySamples(0); inputPeak.store(0); outputPeak.store(0); }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();
@@ -40,12 +42,13 @@ public:
     }
     void processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&) override {
         juce::ScopedNoDenormals noDenormals;
-        uint8_t values[BP_COUNT]; for(int i=0;i<BP_COUNT;i++) values[i]=(uint8_t)value(i);
+        const auto& snapshot=presetLatch.capture([this](std::size_t i){return uint8_t(value(int(i)));});const auto* values=snapshot.data();
         uint8_t synth[SX_COUNT],wet[SX_COUNT];bp_synth_values(values,synth);dh_params(synth,wet);
         uint8_t chorusParams[BC_COUNT];bp_chorus_values(values,chorusParams);
         if(resetFreeze.exchange(false))freeze.rate=0.f;
         const int mode=values[BP_MODE];
-        if(lastMode<0)lastMode=mode;const float fadeStep=1.f/(rate*.004f);
+        if(lastMode<0){lastMode=mode;std::copy_n(synth,SX_COUNT,activeSynth.begin());std::copy_n(wet,SX_COUNT,activeWet.begin());}
+        if(lastMode==mode){std::copy_n(synth,SX_COUNT,activeSynth.begin());std::copy_n(wet,SX_COUNT,activeWet.begin());}const float fadeStep=1.f/(rate*.004f);
         const int in=getTotalNumInputChannels(),out=getTotalNumOutputChannels();
         if(b.getNumChannels()==0||in<1||out<1)return;
         auto* left=b.getWritePointer(0);
@@ -58,12 +61,12 @@ public:
             const float y=(in>1&&right)?(std::isfinite(right[n])?right[n]:0.f):x;
             inPeak=std::max(inPeak,std::max(std::abs(x),std::abs(y)));
             // Fade only the synth contribution before changing state. No dual engine, buffer or lookahead.
-            if(lastMode!=mode){modeFade=juce::jmax(0.f,modeFade-fadeStep);if(modeFade==0.f){state={};harmonic={};hybrid={};lastMode=mode;}}
+            if(lastMode!=mode){modeFade=juce::jmax(0.f,modeFade-fadeStep);if(modeFade==0.f){state={};harmonic={};hybrid={};lastMode=mode;std::copy_n(synth,SX_COUNT,activeSynth.begin());std::copy_n(wet,SX_COUNT,activeWet.begin());}}
             else modeFade=juce::jmin(1.f,modeFade+fadeStep);
             auto sample=[&](unsigned c,float input){
-                if(lastMode==BP_BOWED)return bow_sample(&state[c],input,synth,rate);
-                if(lastMode==BP_HARMONIC)return hs_sample(&harmonic[c],input,synth,rate);
-                return dh_sample(&hybrid[c],input,synth,wet,rate,(unsigned)(lastMode-2));
+                if(lastMode==BP_BOWED)return bow_sample(&state[c],input,activeSynth.data(),rate);
+                if(lastMode==BP_HARMONIC)return hs_sample(&harmonic[c],input,activeSynth.data(),rate);
+                return dh_sample(&hybrid[c],input,activeSynth.data(),activeWet.data(),rate,(unsigned)(lastMode-2));
             };
             float l=sample(0,x)*modeFade;
             float r=in>1?sample(1,y)*modeFade:l;
@@ -84,7 +87,7 @@ public:
     double getTailLengthSeconds() const override {return params[BP_FREEZE_ON]->get()?3600.:45.;}
     int getNumPrograms() override {return BP_TOTAL_PROGRAMS;}
     int getCurrentProgram() override {return program.load();}
-    void setCurrentProgram(int p) override {if(p<0||p>=BP_TOTAL_PROGRAMS)return; program.store(p); for(int i=0;i<BP_COUNT;i++) setParam(i,bp_program_values(p)[i]);}
+    void setCurrentProgram(int p) override {if(p<0||p>=BP_TOTAL_PROGRAMS)return; PresetLatch<BP_COUNT>::Write guard(presetLatch);program.store(p); for(int i=0;i<BP_COUNT;i++) setParam(i,bp_program_values(p)[i]);}
     const juce::String getProgramName(int p) override {return p>=0&&p<BP_TOTAL_PROGRAMS?programNames[p]:"";}
     void changeProgramName(int,const juce::String&) override {}
     bool factoryUnchanged() const {
@@ -118,6 +121,7 @@ public:
         const int count=legacy?8:old?(int)GS_COUNT:bowed3?(int)BP_MODE:bowed4?(int)BP_DL_ON:bowed5?(int)BP_FOCUS:(int)BP_COUNT;
         if(!arr||arr->size()!=count)return false;
         for(int i=0;i<count;i++)if(!(*arr)[i].isInt()||(int)(*arr)[i]<0||(int)(*arr)[i]>(i==BP_MODE&&format!="DreamSynth-7"?1:bp_max(i)))return false;
+        PresetLatch<BP_COUNT>::Write guard(presetLatch);
         for(int i=0;i<count;i++)setParam(i,(int)(*arr)[i]);
         if(legacy)setParam(GS_RESONANCE,bp_program_values(0)[GS_RESONANCE]);
         if(legacy||old){for(int i=GS_COUNT;i<BP_COUNT;i++)setParam(i,(i==BP_CH_ON||i==BP_RV_ON)?0:bp_program_values(0)[i]);}
@@ -149,6 +153,7 @@ private:
             peak.compare_exchange_strong(old,value,std::memory_order_relaxed);
     }
     std::atomic<float> inputPeak{0.f},outputPeak{0.f};
+    PresetLatch<BP_COUNT> presetLatch;std::array<uint8_t,SX_COUNT> activeSynth{},activeWet{};
     std::array<BowState,2> state{}; std::array<HarmonicState,2> harmonic{}; std::array<DreamHybrid,2> hybrid{}; juce::AudioParameterInt* engineModel=nullptr;float modeFade=1.f; BowChorus chorus{}; BowDelay delay{}; BowReverb reverb{}; BowFreeze freeze{}; std::atomic<bool> resetFreeze{false}; std::array<juce::AudioParameterInt*,BP_COUNT> params{}; float rate=48000.f; int lastMode=-1; std::atomic<int> program{0};
 };
 
@@ -236,8 +241,8 @@ public:
         };
         for(auto* b:{&paraPush,&prev,&next,&importButton,&exportButton,&syncButton,&holdButton})addAndMakeVisible(*b);
         syncButton.setButtonText("SYNC USB");syncButton.setTooltip("Connect directly to BlackBox USB MIDI");syncButton.onClick=[this]{if(haveDevice()){bridge.disconnect();invalidateDevice();bridgeMessage("USB disconnected");updateSyncControls();}else refreshDeviceSlots();};
-        for(auto* b:{&deviceRefresh,&deviceRead,&deviceSend})addAndMakeVisible(*b);
-        addAndMakeVisible(deviceSlots);addAndMakeVisible(deviceStatus);addAndMakeVisible(midiIn);addAndMakeVisible(midiOut);
+        for(auto* b:{&deviceRefresh,&deviceRead,&deviceSend,&bankSelect,&backupBank,&restoreBank})addAndMakeVisible(*b);
+        addAndMakeVisible(deviceSlots);addAndMakeVisible(deviceStatus);addAndMakeVisible(bankBox);bankBox.setTextWhenNothingSelected("Select bank");bankBox.onChange=[this]{bankArmed=false;cancelConfirmation();updateSyncControls();};bankSelect.onClick=[this]{requestBank();};backupBank.onClick=[this]{requestBackup();};restoreBank.onClick=[this]{requestRestore();};addAndMakeVisible(midiIn);addAndMakeVisible(midiOut);
         midiIn.setTextWhenNothingSelected("USB MIDI IN");midiOut.setTextWhenNothingSelected("USB MIDI OUT");
         midiIn.onChange=[this]{bridge.disconnect();invalidateDevice();updateSyncControls();};midiOut.onChange=[this]{bridge.disconnect();invalidateDevice();updateSyncControls();};refreshPorts();
         deviceStatus.setColour(juce::Label::textColourId,muted);
@@ -360,7 +365,7 @@ public:
         holdButton.setBounds(529,476+advancedCount*27,348,25);
         prev.setBounds(25,690,178,34);next.setBounds(717,690,178,34);status.setBounds(216,690,489,34);
         presetName.setBounds(934,155,230,32);savedPresets.setBounds(934,197,230,32);saveLocal.setBounds(934,240,112,34);loadLocal.setBounds(1052,240,112,34);newLocal.setBounds(934,282,230,32);
-        midiIn.setBounds(934,362,230,27);midiOut.setBounds(934,394,230,27);deviceRefresh.setBounds(934,426,230,31);deviceSlots.setBounds(934,462,230,30);deviceRead.setBounds(934,497,230,31);deviceSend.setBounds(934,533,230,34);deviceStatus.setBounds(934,574,230,89);
+        midiIn.setBounds(934,362,230,27);midiOut.setBounds(934,394,230,27);deviceRefresh.setBounds(934,426,112,29);bankSelect.setBounds(1052,426,112,29);bankBox.setBounds(934,460,230,27);deviceSlots.setBounds(934,491,230,27);deviceRead.setBounds(934,523,230,29);deviceSend.setBounds(934,557,230,30);backupBank.setBounds(934,592,112,29);restoreBank.setBounds(1052,592,112,29);deviceStatus.setBounds(934,625,230,38);
     }
 private:
     static constexpr int advancedCount=6;
@@ -471,16 +476,16 @@ private:
         holdButton.setToggleState(hold,juce::dontSendNotification);holdButton.setButtonText(hold?"ON / FROZEN":"OFF / LIVE");
     }
     void bridgeMessage(const juce::String& text){deviceStatus.setText(text,juce::dontSendNotification);}
-    void cancelConfirmation(){stagedWrite={};deviceSend.setButtonText("SEND TO DEVICE");}
+    void cancelConfirmation(){stagedWrite={};stagedRestore={};bankArmed=false;deviceSend.setButtonText("SEND TO DEVICE");}
     bool haveDevice() const{return deviceSession.isNotEmpty()&&deviceNames.size()==40;}
-    bool slotReady() const{return haveDevice()&&deviceSlots.getSelectedId()>=1&&deviceSlots.getSelectedId()<=40;}
+    bool slotReady() const{return haveDevice()&&bankBox.getSelectedId()==activeBank+1&&deviceSlots.getSelectedId()>=1&&deviceSlots.getSelectedId()<=40;}
     void updateSyncControls(){
         const bool idle=!bridge.busy();
-        deviceRefresh.setEnabled(idle);syncButton.setEnabled(idle);syncButton.setButtonText(haveDevice()?"DISCONNECT":"SYNC USB");midiIn.setEnabled(idle);midiOut.setEnabled(idle);deviceSlots.setEnabled(idle&&haveDevice());
+        deviceRefresh.setEnabled(idle);syncButton.setEnabled(idle);syncButton.setButtonText(haveDevice()?"DISCONNECT":"SYNC USB");midiIn.setEnabled(idle);midiOut.setEnabled(idle);deviceSlots.setEnabled(idle&&haveDevice()&&bankBox.getSelectedId()==activeBank+1);
         deviceRead.setEnabled(idle&&slotReady()&&!deviceNames[deviceSlots.getSelectedId()-1].isVoid());
-        deviceSend.setEnabled(idle&&slotReady());
+        deviceSend.setEnabled(idle&&slotReady());bankBox.setEnabled(idle&&haveDevice());bankSelect.setEnabled(idle&&haveDevice()&&!hardwareDirty&&bankBox.getSelectedId()>0&&bankBox.getSelectedId()-1!=activeBank);bankSelect.setButtonText(bankArmed?"CONFIRM":"OPEN BANK");backupBank.setEnabled(idle&&haveDevice()&&bankBox.getSelectedId()>0);restoreBank.setEnabled(idle&&haveDevice());restoreBank.setButtonText(stagedRestore.isObject()?"CONFIRM":"RESTORE");
     }
-    void invalidateDevice(){deviceSession.clear();deviceNames.clear();deviceSlots.clear(juce::dontSendNotification);cancelConfirmation();}
+    void invalidateDevice(){deviceSession.clear();deviceNames.clear();bankRows.clear();bankBox.clear(juce::dontSendNotification);activeBank=-1;bankArmed=false;deviceSlots.clear(juce::dontSendNotification);cancelConfirmation();}
     void queueDevice(juce::var request,const juce::String& op){
         auto error=bridge.start(request);if(error.isNotEmpty()){invalidateDevice();bridgeMessage(error);updateSyncControls();return;}
         bridgeOp=op;bridgeMessage("Communicating with BlackBox USB...");updateSyncControls();
@@ -523,17 +528,57 @@ private:
         if(!valid){bridgeMessage("Use a preset name of 1–16 printable ASCII characters.");return;}
         auto req=slotRequest("write");DreamSyncClient::put(req,"name",name);
         DreamSyncClient::put(req,"preset",juce::JSON::parse(processor.exportJson()));DreamSyncClient::put(req,"confirm",true);
-        stagedWrite=req;deviceSend.setButtonText("CONFIRM SEND");
+        bankArmed=false;stagedRestore={};stagedWrite=req;deviceSend.setButtonText("CONFIRM SEND");updateSyncControls();
         const auto old=deviceNames[deviceSlots.getSelectedId()-1];
         bridgeMessage((old.isVoid()?juce::String("Save to empty slot"):juce::String("Overwrite ")+(old.toString().isEmpty()?juce::String("UNNAMED"):old.toString()))+
             " P"+juce::String(deviceSlots.getSelectedId()-1).paddedLeft('0',2)+" with "+name+"? Stop playing, then confirm. Snapshot captured.");
+    }
+    void requestBackup(){
+        int idx=bankBox.getSelectedId()-1;if(bridge.busy()||!haveDevice()||!juce::isPositiveAndBelow(idx,bankRows.size()))return;
+        cancelConfirmation();auto req=DreamSyncClient::object();DreamSyncClient::put(req,"op","backup");DreamSyncClient::put(req,"session",deviceSession);
+        DreamSyncClient::put(req,"index",idx);DreamSyncClient::put(req,"revision",bankRows[idx].getProperty("revision",{}));DreamSyncClient::put(req,"uid",bankRows[idx].getProperty("uid",{}));queueDevice(req,"backup");
+    }
+    void requestRestore(){
+        if(bridge.busy()||!haveDevice())return;
+        if(stagedRestore.isObject()){
+            auto req=DreamSyncClient::object();DreamSyncClient::put(req,"op","restore");DreamSyncClient::put(req,"session",deviceSession);DreamSyncClient::put(req,"archive",stagedRestore);DreamSyncClient::put(req,"confirm",true);cancelConfirmation();queueDevice(req,"restore");return;
+        }
+        cancelConfirmation();auto session=deviceSession;
+        chooser=std::make_unique<juce::FileChooser>("Restore Dream Bank (new bank)",presetFolder(),"*.dreambank");
+        auto safe=juce::Component::SafePointer<GlassEditor>(this);
+        chooser->launchAsync(juce::FileBrowserComponent::openMode|juce::FileBrowserComponent::canSelectFiles,[safe,session](const juce::FileChooser& f){
+            if(!safe||safe->bridge.busy()||safe->deviceSession!=session)return;auto file=f.getResult();if(!file.existsAsFile())return;
+            if(file.getSize()>160000||file.getSize()<=0){safe->bridgeMessage("Invalid bank file size");return;}
+            auto v=juce::JSON::parse(file.loadFileAsString());if(!v.isObject()||v.getProperty("format",{}).toString()!="DreamBank-1"){safe->bridgeMessage("Invalid bank file");return;}
+            safe->cancelConfirmation();safe->stagedRestore=v;safe->bridgeMessage("Restore to NEW bank. Stop playing and confirm.");safe->updateSyncControls();
+        });
+    }
+    void saveBackup(juce::var archive){
+        auto name=juce::File::createLegalFileName(archive.getProperty("name","Dream Bank").toString());
+        chooser=std::make_unique<juce::FileChooser>("Save Dream Bank",presetFolder().getChildFile(name+".dreambank"),"*.dreambank");
+        auto safe=juce::Component::SafePointer<GlassEditor>(this);
+        chooser->launchAsync(juce::FileBrowserComponent::saveMode|juce::FileBrowserComponent::canSelectFiles|juce::FileBrowserComponent::warnAboutOverwriting,[safe,archive](const juce::FileChooser& f){
+            if(!safe)return;auto file=f.getResult();if(file==juce::File{})return;
+            safe->bridgeMessage(file.withFileExtension("dreambank").replaceWithText(juce::JSON::toString(archive))?"Bank backup saved":"Backup save failed");
+        });
+    }
+    void requestBank(){
+        if(bridge.busy()||!haveDevice()||hardwareDirty)return;int idx=bankBox.getSelectedId()-1;
+        if(!juce::isPositiveAndBelow(idx,bankRows.size())||idx==activeBank)return;
+        if(!bankArmed){cancelConfirmation();bankArmed=true;bridgeMessage("Bank switch may recall preset. Stop playing, then confirm.");updateSyncControls();return;}
+        bankArmed=false;auto req=DreamSyncClient::object();DreamSyncClient::put(req,"op","bank");DreamSyncClient::put(req,"session",deviceSession);
+        DreamSyncClient::put(req,"index",idx);DreamSyncClient::put(req,"uid",bankRows[idx].getProperty("uid",{}));DreamSyncClient::put(req,"revision",bankRows[idx].getProperty("revision",{}));DreamSyncClient::put(req,"confirm",true);queueDevice(req,"bank");
     }
     bool installDeviceList(const juce::var& value,int keep){
         auto names=value.getProperty("names",{});auto* list=names.getArray();auto session=value.getProperty("session",{}).toString();
         auto bank=value.getProperty("bank",{});auto n=(juce::int64)bank;
         if(!list||list->size()!=40||session.isEmpty()||session.length()>100||(!bank.isInt()&&!bank.isInt64())||n<0||n>0xffffffffLL)return false;
         for(auto item:*list)if(!item.isVoid()&&(!item.isString()||item.toString().length()>16))return false;
-        deviceSession=session;deviceBank=bank;deviceNames=*list;deviceSlots.clear(juce::dontSendNotification);
+        auto banks=value.getProperty("banks",{});auto* rows=banks.getArray();int active=int(value.getProperty("activeBank",-1));
+        if(!rows||rows->size()!=8||active<0||active>=8)return false;
+        bankRows=*rows;activeBank=active;hardwareDirty=bool(value.getProperty("dirty",false));bankArmed=false;bankBox.clear(juce::dontSendNotification);
+        for(int i=0;i<8;++i)if(juce::int64(bankRows[i].getProperty("uid",0))>0){auto name=bankRows[i].getProperty("name",{}).toString();if(name.isEmpty()||name.length()>31)return false;bankBox.addItem(name,i+1);}
+        bankBox.setSelectedId(active+1,juce::dontSendNotification);deviceSession=session;deviceBank=bank;deviceNames=*list;deviceSlots.clear(juce::dontSendNotification);
         for(int i=0;i<40;i++)deviceSlots.addItem("P"+juce::String(i).paddedLeft('0',2)+"  "+(deviceNames[i].isVoid()?juce::String("EMPTY"):(deviceNames[i].toString().isEmpty()?juce::String("UNNAMED"):deviceNames[i].toString())),i+1);
         if(keep>=1&&keep<=40)deviceSlots.setSelectedId(keep,juce::dontSendNotification);
         return true;
@@ -543,9 +588,11 @@ private:
         if(!(bool)value.getProperty("ok",false)){
             invalidateDevice();bridgeMessage(value.getProperty("error","USB request failed").toString());updateSyncControls();return;
         }
-        if(bridgeOp=="list"){
+        if(bridgeOp=="backup"){saveBackup(value.getProperty("archive",{}));bridgeMessage("Bank read. Save the backup.");}
+        else if(bridgeOp=="restore"){if(installDeviceList(value,0))bridgeMessage("Restored new bank / verified");else{invalidateDevice();bridgeMessage("Restore outcome unknown. Refresh.");}}
+        else if(bridgeOp=="list"||bridgeOp=="bank"){
             if(!installDeviceList(value,0)){invalidateDevice();bridgeMessage("Invalid device directory");}
-            else bridgeMessage("Connected / "+value.getProperty("firmware",{}).toString()+" / Select slot");
+            else bridgeMessage(hardwareDirty?"Save unsaved hardware edits before bank switch.":"Connected / "+value.getProperty("firmware",{}).toString()+" / Select slot");
         }else if(bridgeOp=="read"){
             if(processor.importJson(juce::JSON::toString(value.getProperty("preset",{})))){
                 presetName.setText(value.getProperty("name",{}).toString(),false);go(panel::Home);
@@ -589,8 +636,8 @@ private:
     juce::TextButton paraPush{"LOAD"},prev{"< PREV"},next{"NEXT >"},importButton{"IMPORT"},exportButton{"EXPORT"},syncButton{"TO DEVICE"},holdButton{"OFF / LIVE"};
     juce::TextEditor presetName;juce::ComboBox savedPresets;juce::Array<juce::File> savedFiles;juce::TextButton saveLocal{"SAVE AS"},loadLocal{"LOAD"},newLocal{"NEW PRESET"};
     juce::Label status;std::unique_ptr<juce::FileChooser> chooser;
-    DreamSyncClient bridge;juce::String bridgeOp,deviceSession;juce::var deviceBank,stagedWrite;
-    juce::Array<juce::var> deviceNames;juce::ComboBox deviceSlots,midiIn,midiOut;juce::Array<juce::MidiDeviceInfo> inputPorts,outputPorts;
+    DreamSyncClient bridge;juce::String bridgeOp,deviceSession;juce::var deviceBank,stagedWrite,stagedRestore;
+    juce::Array<juce::var> deviceNames;juce::ComboBox deviceSlots,midiIn,midiOut,bankBox;juce::Array<juce::var> bankRows;int activeBank=-1;bool bankArmed=false,hardwareDirty=false;juce::TextButton bankSelect{"OPEN BANK"},backupBank{"BACKUP"},restoreBank{"RESTORE"};juce::Array<juce::MidiDeviceInfo> inputPorts,outputPorts;
     juce::TextButton deviceRefresh{"REFRESH DEVICE"},deviceRead{"READ TO PLUGIN"},deviceSend{"SEND TO DEVICE"};
     juce::Label deviceStatus;int syncTick=0;
     int masterGesture=-1,paraGesture=-1;std::array<int,4> rowGesture{{-1,-1,-1,-1}};

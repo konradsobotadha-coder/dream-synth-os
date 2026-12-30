@@ -498,7 +498,7 @@ $("clean-install").onchange=()=>{
 bindTelemetryPreference($("installation-statistics"));
 window.addEventListener("beforeunload", e => { if (writing) { e.preventDefault(); e.returnValue = ""; } });
 drawSteps();
-$("pkgver").textContent=legacyLink ? "Resume interrupted update" : (targetVersion.startsWith("0.9.6-dream.")?"Dream Synth OS "+targetVersion.split("dream.")[1]+"-alpha":"COMPUTE "+targetVersion);
+$("pkgver").textContent=legacyLink ? "Resume interrupted update" : (targetVersion.startsWith("0.9.6-dream.")?"Dream Synth OS "+targetVersion.split("dream.")[1]+(targetVersion.includes("-beta.")?"":"-alpha"):"COMPUTE "+targetVersion);
 export const ready=Promise.resolve();
 
 {

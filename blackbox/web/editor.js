@@ -401,7 +401,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
   };
   const sendImpulse=(link,bytes,destinationSlot)=>sendLibraryFile(link,opts=>uploadImpulse(link,bytes,{...opts,destinationSlot}));
   const dreamUSB=()=>selectedDevice?.transport==="USB" && !selectedDevice.demo &&
-    ["0.9.6-dream.0.6.0","0.9.6-dream.0.6.1","0.9.6-dream.0.6.2","0.9.6-dream.0.7.0","0.9.6-dream.0.7.1"].includes(selectedDevice.firmwareInfo?.version) && selectedDevice.firmwareInfo?.abi==="1.6";
+    ["0.9.6-dream.0.6.0","0.9.6-dream.0.6.1","0.9.6-dream.0.6.2","0.9.6-dream.0.7.0","0.9.6-dream.0.7.1","0.9.6-dream.0.9.0-beta.1"].includes(selectedDevice.firmwareInfo?.version) && selectedDevice.firmwareInfo?.abi==="1.6";
   async function dreamContext(link,strict=false) {
     if(!dreamUSB()) throw Error("Dream JSON requires Dream Synth OS over USB.");
     const {loadBuild,defaultVersion}=await import("./catalog.js");

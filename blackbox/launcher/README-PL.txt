@@ -1,28 +1,14 @@
-DREAM SYNTH OS 0.7.1-alpha — RETRO LCD — BLACKBOX — WERSJA EKSPERYMENTALNA
-Saturday Audio Solutions
-Samodzielny firmware BlackBox (Legacy i Modern), bez wcześniejszego instalowania COMPUTE. Wszystkie menu urządzenia w języku angielskim.
+Dream Synth OS 0.9.0-beta.1 — BlackBox Legacy / Modern — RETRO LCD
+KONTROLOWANA BETA; nie na koncert przed testami użytkownika. Nie wymaga instalacji COMPUTE.
 
-INSTALACJA
-1. Rozpakuj CAŁE archiwum. Potrzebny jest Python 3 oraz aktualny Chrome lub Edge.
-2. Windows: START-Windows.bat. macOS: START-macOS.command (lub Terminal: python3 START.py). Otwórz adres localhost podany w oknie.
-3. Podłącz BlackBox przez USB. Instalator wybiera właściwy profil dopiero po odczycie sprzętu i pełnej kopii zapasowej. Nie wybieraj ręcznie FWSC w programie producenta.
-4. Zachowaj sprawdzoną kopię stockowego NOR na innym nośniku. Nie odłączaj USB i zasilania w trakcie zapisu. Stockowe dźwięki i ustawienia zostaną zastąpione; Resume korzysta z tej samej kopii.
-5. Czysta instalacja tworzy bank 16 presetów i 11 modułów. Aktualizacja istniejącej instalacji LIB6 zachowuje bibliotekę i presety; w edytorze USB należy zaktualizować cztery moduły: Velvet Reed, Broken Glass, Deep Resonance i Vintage Poly (v2); w przypadku aktualizacji z 0.6.x także pozostałe wymagane moduły. Nie usuwaj istniejących presetów bez backupu.
-6. Powrót do 0.7.0-alpha (wcześniejszy eksperymentalny obraz): do adresu lokalnego instalatora dodaj ?version=0.9.6-dream.0.7.0. Dokumentacja przywracania stock pozostaje w instalatorze. Nowsze presety z nowymi modelami nie będą odtwarzalne bez odpowiadających modułów.
+1. Rozpakuj CAŁE archiwum. Potrzebny Python 3 i Chrome lub Edge.
+2. Windows: START-Windows.bat. macOS: START-macOS.command (lub python3 START.py).
+3. Podłącz BlackBox przez USB. Instalator identyfikuje profil i wymaga pełnej kopii NOR. Zachowaj sprawdzony backup stock na osobnym nośniku. Nie odłączaj USB i zasilania w trakcie zapisu.
+4. Czysta instalacja: 10 modułów i 13 presetów Dream. Uaktualnienie LIB6 zachowuje bibliotekę; po instalacji w edytorze zaktualizuj BOW CHORUS do v5 oraz cztery modele hybrydowe do v2, pozostałe Dream LLFX według katalogu.
+5. Zamknij edytor i launcher przed synchronizacją. W AU/VST3 0.9.0-beta.1 wybierz porty USB MIDI IN/OUT. REFRESH, READ TO PLUGIN albo SEND TO DEVICE + CONFIRM. BACKUP/RESTORE działa bez pośrednika; przywracanie tworzy nowy bank. Zapisuj między utworami.
+6. Powrót do 0.7.1-alpha wybierz w URL instalatora ?version=0.9.6-dream.0.7.1. Nowe wersje modułów mogą wymagać zgodnych starszych LLFX. W razie problemu użyj procedury recovery i oryginalnego backupu.
+7. Testy: BETA-TESTING.md. Firmware zbudowany i sprawdzony offline, nie ma jeszcze potwierdzonych fizycznych pomiarów latencji i gwarancji bezglitchowej gry. Instalator NIE zawiera binarnych pluginów.
 
-ZMIANY
-Retro LCD, powiększony Dream Synth OS, logo SAS, ekran bieżącego presetu i pięciu modułów; brak Performance Mode. FX: synteza, hold FX: wybór silnika. MOD+DLY: zarządzanie presetami. FX+AMP: tuner. Oba footswitche: Freeze. HOME+FX: recovery. Wzmacniacz/kolumna nie są częścią Dream DSP.
-Silniki: Bowed Strings, Harmonic Synth, Velvet Reed, Broken Glass, Deep Resonance, Vintage Poly. 90% maksymalny budżet DSP, nominalny zegar, dopuszczane bloki 8/16, bez celowych prób przeciążeniowych podczas gry. 1,4 ms jest celem, NIE zmierzoną latencją urządzenia.
-Presety: wtyczka eksportuje DreamSynth-6 (stare modele) lub DreamSynth-7 (nowe modele), 33 wspólne wartości. USB editor: Import .llp / Dream JSON, wybór slotu i jawne potwierdzenie. Plugin 0.7.2 ma osobny, wbudowany Preset Manager USB; nie wymaga uruchamiania instalatora ani edytora.
-
-UWAGA. Eksperymentalna wersja, przeznaczona do kontrolowanych testów laboratoryjnych na urządzeniu z możliwością przywrócenia. Obie paczki natywne przeszły kompilację i weryfikację CRC/loader/układu pamięci. Offline sprawdzono 11 modułów, 16 presetów i obszary chronione. Nie wykonano fizycznego flashowania, pomiaru obciążenia/latencji ani testu przywracania stock. Nie używaj na koncercie zanim przejdzie testy fizyczne.
-Kod źródłowy, GPL i instrukcje kompilacji desktop VST3 Windows x64 oraz AU macOS arm64 są w osobnej paczce źródłowej Dream Synth OS 0.7.1. Instalator NIE zawiera skompilowanych pluginów.
-
-
-PRESET MANAGER — PLUGIN 0.7.2 / FIRMWARE 0.7.1
-Zamknij instalator/edytor przed synchronizacją. Nie są potrzebne.
-Podłącz BlackBox przez USB, wybierz porty MIDI IN / OUT w pluginie, kliknij REFRESH DEVICE.
-READ TO PLUGIN pobiera zapisany preset. SEND TO DEVICE + CONFIRM SEND zapisuje preset.
-Po udanym zapisie plugin odczytuje dane do weryfikacji; nie aktywuje presetu automatycznie.
-Wymagany aktualny firmware 0.7.1 i odpowiadające mu moduły, w tym cztery modele w wersji 2.
-Zapisuj pomiędzy utworami. Jeżeli DAW blokuje port MIDI, zwolnij go w ustawieniach DAW.
+Silniki: Bowed Strings, Harmonic Synth, Velvet Reed, Broken Glass, Deep Resonance, Vintage Poly.
+Hold FX: model; MOD+DLY: presety; FX+AMP: tuner; oba footswitche: Freeze; HOME+FX: recovery.
+Wersje desktop: Windows VST3 x64 / macOS AU arm64, wspólne brzmienie i możliwości BlackBoxa.

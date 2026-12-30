@@ -1,65 +1,34 @@
-# Dream Synth OS — 0.7.1-alpha · Retro LCD
+# Dream Synth OS — 0.9.0 Beta 1
+**One instrument. Hardware and software.**  
+Dream Synth OS / Saturday Audio Solutions (SAS) is an original guitar-driven synthesizer for M-VAVE BlackBox, with matching Windows VST3 and macOS Audio Unit plugins. It installs directly on BlackBox from stock through an independent firmware installer. The guitar DI itself supplies phase and articulation; the project does not convert playing into MIDI notes or include amplifier/cabinet processing in the Dream chain.
 
-**Independent guitar-driven synthesizer firmware for M-VAVE BlackBox, with matching Windows VST3 and macOS Audio Unit plugins.** Developed as Dream Synth OS / Saturday Audio Solutions (SAS). Experimental alpha, not yet qualified for performance or production use.
+## Philosophy
+BlackBox is the design constraint, not a cut-down version of the plugin. The same six synthesis models, 33 controls, five processing stages and Dream presets are available on hardware and desktop. No exclusive Studio Mode, extra sonics, lossy conversion or companion program for preset synchronization. Larger-screen controls and bank/file organization are editing conveniences. Sound creation prioritizes expression, organic harmonic character, low latency and predictable stage behaviour.
 
-Dream Synth OS is installed directly on a compatible BlackBox from stock using its own USB installer. It is an independent firmware application built on the open-source COMPUTE foundation; installing COMPUTE first is not required. The guitar's direct input drives the DSP. There is no amp/cab simulation in the Dream signal chain and no MIDI note conversion.
+The six original models are Bowed Strings, Harmonic Synth, Velvet Reed, Broken Glass, Deep Resonance and Vintage Poly. SYN / FRZ / MOD / DLY / REV form the serial Dream chain. Adaptive dynamics, transient suppression, sustain and harmonic/body shaping are accessible via the existing shared sensitivity, Velvet, sustain, texture, balance, focus and shape controls. Beta adds controlled drift and wet-only tape character to the existing VINTAGE chorus switch, without new parameters or direct-path delay.
 
-## Preset Manager — desktop 0.7.2 / firmware 0.7.1
+## Beta 1 — feature freeze
+- Retro LCD and English hardware menus. HOME shows current preset and real module states. Hold FX: engine choice; MOD+DLY: presets; FX+AMP: tuner; both footswitches: Freeze; HOME+FX: recovery.
+- 90% maximum adaptive DSP admission budget, nominal clock and no speculative dual-engine crossfade. **Target <=1.4 ms end-to-end is unmeasured**; static RAM/code checks are not runtime DSP measurements.
+- Shared factory kit: ten modules and thirteen corresponding Dream presets. Old stock/legacy presets are not newly seeded as unsupported Dream sounds. Existing user libraries are preserved on migration.
+- Direct USB-MIDI read/write, bank selection, bank backup, restore to a **new bank only**, explicit confirmation and verified read-back.
+- Coherent desktop bulk preset snapshot; fade old engine using old settings, switch once and fade in the new state. No locks, USB or message-thread I/O in the audio callback.
+- VST3 Windows x64; AUv2 macOS Apple Silicon only. No desktop-only synthesis feature or macOS VST3.
 
-The Windows VST3 and macOS AU contain a native USB-MIDI preset manager. No separate editor, browser, Python launcher or companion service is required for preset sync. Connect the pedal over USB, select the MIDI input and output in the plugin, then refresh. Read compatible saved presets or send a captured preset after explicit confirmation. The native worker verifies firmware, library modules, bank generation, target slot and read-back; it never accesses MIDI on the audio thread, uploads firmware or automatically activates a preset. Requires Dream Synth OS 0.7.1 and matching factory LLFX (hybrid v2). Close other USB editors, release exclusive MIDI ports in the host if needed, and avoid writes during performance. Format-specific build and physical USB validation are pending; the portable codec matches thirteen real factory presets byte-for-byte. The existing firmware installer remains independent.
+## Beta status
+This is a **controlled beta candidate**, not a production or live-performance qualification. Both native firmware profiles are built locally and structurally verified; software tests cover factory parity, offline installation and recovery, codec and protocol regressions. Real USB, hardware switching, sustained DSP load and actual latency need user/bench testing. Native AU/VST3 CI and host validation must succeed before the plugin binaries are distributed. See [BETA-TESTING.md](BETA-TESTING.md) and [PROJECT-SPEC.md](PROJECT-SPEC.md).
 
-## Development progress — 0.7.1
+## Installation and synchronization
+1. Download the matching standalone installer, unzip completely, launch with Python 3 and Chrome/Edge. Save verified full stock NOR backup before writing, and never disconnect during flash.
+2. Fresh stock installation seeds the Dream bank. A LIB6 update preserves user content; use the installer editor once to update BOW CHORUS to v5, hybrid v2 and any mismatched Dream modules. This is separate from ongoing sync.
+3. Close the installer/editor, open beta AU/VST3, select the BlackBox USB MIDI IN/OUT ports and REFRESH DEVICE. Choose slot and READ TO PLUGIN, or SEND TO DEVICE + CONFIRM SEND.
+4. Choose bank and OPEN BANK + CONFIRM to switch without discarding dirty hardware edits. BACKUP saves a Dream bank archive. RESTORE + CONFIRM creates a new bank, not an overwrite; it verifies the restored bytes without activating the bank. Use existing saved slots for A/B comparisons. No automatic transfers during playing.
+5. The plugin checks beta firmware version, ABI, exact referenced module bytes and bank revision. If ports are held by a DAW or sandbox, release the ports first. Legacy/third-party chains and global hardware state are not transferable as Dream presets; preserve them with the installer backup.
 
-Field-test stability update for intermittent audio loss during preset recalls. DMA recovery is bounded and repeat-open protection is added. Four hybrid models share a smaller state and VG-8-inspired analog DI conditioning across native LLFX and VST3 (Windows) / AU (macOS). Existing presets and module IDs are retained. Both physical hardware timing and seamless switching still require bench verification.
+## Foundations and source
+- [COMPUTE](https://github.com/alexknip-volgastimme/compute-blackbox/tree/23885f19286eef30035b66c9f0d6328b8d5dde8d): pinned GPL-3.0-only hardware, real-time DMA, USB, storage, OTA/recovery and LLFX ABI 1.6. Original hardware protocol IDs are retained for compatibility; the product is independent Dream Synth OS.
+- [VG-8 research](https://github.com/1red-ryu/vg-8): GPLv3 reference for analog input conditioning / converter bend. New musical algorithms and voicings are original. No Roland ROM, proprietary firmware, patches or commercial recordings are included.
+- [JUCE](https://github.com/juce-framework/JUCE/tree/8.0.18-security): pinned plugin framework. Hash-pinned JieLi native compiler, CMake, C/C++, Python/Node for builds and validation. Retro LCD uses Silkscreen (SIL OFL); see NOTICE and LICENSE.
+- Source: [BlackBox](blackbox/README.md) · [Preset sync](desktop/glassynth/README-SYNC.md) · [Change log](CHANGELOG.md) · [CI](https://github.com/konradsobotadha-coder/dream-synth-os/actions).
 
-## Development progress — 0.7.0
-
-| Area | Status |
-| --- | --- |
-| Native Legacy and Modern BlackBox firmware | Built and structurally verified locally |
-| Retro LCD, English menus and enlarged Dream Synth OS / SAS splash | Implemented; physical display validation pending |
-| Six synth engines and shared DSP controls | Implemented; host-side regression tests passed |
-| DSP admission and scheduling | 90% ceiling in fixed and adaptive modes; nominal clock, 8/16-sample blocks; runtime verification pending |
-| Dedicated USB installer, factory bank and preset bridge | Implemented; offline install/resume, authentication, protected-sector and preset tests passed |
-| Windows x64 VST3 and macOS Apple Silicon AUv2 | Source updated; native build and host validation are CI release gates |
-| Physical USB flashing, stock restoration, sustained playing and end-to-end latency | Not yet qualified |
-
-**Latency target: ≤ 1.4 ms end-to-end.** This is an engineering target, not a measured result. The 90% DSP limit is a maximum admission budget, not a required usage level or a guarantee of no glitches. The remaining 10% is reserved for workload variation. Do not rely on this alpha for a live show.
-
-## Synthesis and controls
-
-- Bowed Strings and Harmonic Synth: existing engines with equivalent-output technical optimizations.
-- Velvet Reed, Broken Glass, Deep Resonance and Vintage Poly: original causal guitar-driven timbres inspired by broad contemporary alternative/indie and vintage analog textures. No lookahead buffering or pitch-to-MIDI conversion.
-- Five Dream processing stages: SYN / FRZ / MOD / DLY / REV. The direct signal drives the engine; Freeze, Chorus, Delay and Reverb are independently controllable.
-- HOME displays the current preset and actual module enable states, not performance scenes. Hold FX to select the synthesis engine. MOD + DLY opens preset management; FX + AMP opens the tuner; both footswitches control Freeze. HOME + FX retains recovery.
-- Desktop provides a named preset library, model selection, shared 33-value preset format, and linear master volume (12 o'clock = 50%). No VST3 build on macOS.
-
-## Install / transfer
-
-**Experimental use on recoverable hardware only.** Download a successful firmware installer artifact from [Actions](https://github.com/konradsobotadha-coder/dream-synth-os/actions). Extract the archive and run the platform launcher (Python 3 and Chrome or Edge required). Use a verified complete stock NOR backup, let the installer select the hardware profile and keep the backup separately. Never interrupt a flash write. Fresh stock installation seeds 11 modules and 16 presets (13 DSP presets plus three legacy Glassynth presets). Updates from existing LIB6 preserve user content: install the four new modules and update Bowed Pad and Harmonic Synth explicitly in the USB editor.
-
-Create a preset in the plugin, then export the Dream JSON with **TO DEVICE**. Import into the USB editor, select a slot and confirm the write. DreamSynth-6 covers older models; DreamSynth-7 extends the model selector while retaining 33 values. The plugin does not write directly to the pedal from the DAW. Native LLP preserves hardware-specific data.
-
-## Architecture and foundations
-
-| Component | Purpose |
-| --- | --- |
-| [COMPUTE](https://github.com/alexknip-volgastimme/compute-blackbox/tree/23885f19286eef30035b66c9f0d6328b8d5dde8d) | Pinned GPL-3.0-only BlackBox hardware support, real-time audio/DMA, storage, USB/OTA/recovery and LLFX SDK ABI 1.6. Original protocol IDs BlackBox_976 / BlackBox_977 are retained for compatibility; the product is Dream Synth OS. |
-| [VG-8 research project](https://github.com/1red-ryu/vg-8) | GPLv3 reference; Dream Hybrid adapts the converter-bend technique in core/analog.h. New DI voicings and DSP are original; no Roland ROM, proprietary firmware, presets or sample assets are redistributed. |
-| [JUCE](https://github.com/juce-framework/JUCE/tree/8.0.18-security) | Pinned C++ audio-plugin framework, Windows VST3 and macOS AUv2 wrappers, UI and desktop host support. |
-| JieLi pi32v2 native toolchain | Hash-pinned embedded compiler/linker from upstream setup script; obtained separately. |
-| Optimist BLE and upstream third-party components | Bluetooth and hardware support, retaining upstream file-specific licences. |
-| CMake, C/C++, Python 3, Node.js and browser JavaScript | Native/desktop builds, preset and release tooling, offline USB installer and tests. |
-| [Silkscreen](https://github.com/google/fonts/tree/main/ofl/silkscreen) | Retro LCD visual identity; SIL Open Font License included. |
-
-See [NOTICE.md](NOTICE.md), [native upstream notices](blackbox/native/NOTICE.md), [LICENSE](LICENSE) and file-specific notices. Dream Synth OS is independent and not affiliated with M-VAVE, Roland, JUCE, or the upstream authors. No commercial recordings are included.
-
-## Source and verification
-
-- [BlackBox source, packages and installer integration](blackbox/README.md)
-- [Project specification](PROJECT-SPEC.md)
-- [Desktop 0.7.0 notes](desktop/glassynth/README-070.md)
-- [Change log](CHANGELOG.md) · [Local test evidence](blackbox/verification/)
-- [Firmware CI](.github/workflows/dream-standalone.yml) · [Desktop CI](.github/workflows/dream-synth-vst3.yml)
-
-Source is not equivalent to a validated plugin binary. GitHub Actions builds Windows VST3 and Apple Silicon AU independently, tests DSP and loads the actual packaged plugin with host validators. The 20 modified native source files are preserved verbatim; unchanged upstream and third-party components are fetched from their pinned repository. The current native packages in the source tree are experimental local builds (build ID 5125384b03b6); the pipeline rebuilds and authenticates a fresh pair. No physical DSP load, hardware latency, flash/restore or glitch-free operation has been verified.
+Dream Synth OS is independently developed and is not affiliated with M-VAVE, Roland, JUCE, or upstream authors.

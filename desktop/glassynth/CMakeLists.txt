@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DreamSynthOS VERSION 0.7.2 LANGUAGES C CXX)
+project(DreamSynthOS VERSION 0.9.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(CTest)
@@ -51,10 +51,12 @@ juce_add_binary_data(DreamUsbModules NAMESPACE DreamUsbModules HEADER_NAME Dream
   ../../blackbox/web/modules/dream/bowed-chorus.llfx
   ../../blackbox/web/modules/dream/bowed-delay.llfx
   ../../blackbox/web/modules/dream/bowed-reverb.llfx)
-target_sources(Glassynth PRIVATE Plugin.cpp PanelModel.h VintagePanel.h DreamSyncClient.h DreamUsbProtocol.h)
+target_sources(Glassynth PRIVATE Plugin.cpp PanelModel.h VintagePanel.h DreamSyncClient.h DreamUsbProtocol.h PresetLatch.h)
 target_compile_definitions(Glassynth PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(Glassynth PRIVATE DreamVintageFont DreamUsbModules juce::juce_audio_utils juce::juce_recommended_config_flags)
 if(BUILD_TESTING)
+  add_executable(dream_preset_latch_test test-preset-latch.cpp)
+  add_test(NAME dream-preset-latch COMMAND dream_preset_latch_test)
   add_executable(dream_usb_test test-dream-usb.cpp)
   add_test(NAME dream-usb COMMAND dream_usb_test "${CMAKE_CURRENT_SOURCE_DIR}/../../blackbox/web/modules/dream")
   add_executable(dream_logo_test ../../dream-panel/test-dream-logo.c)

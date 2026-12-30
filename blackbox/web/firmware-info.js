@@ -33,7 +33,7 @@ function openPocketVersion(id) {
 }
 
 export function installedLabel({id,firmwareInfo:info}) {
-  if (info) return info.version.startsWith("0.9.6-dream.") ? "Dream Synth OS "+info.version.split("dream.")[1]+"-alpha" : info.product+" "+info.version;
+  if (info) return info.version.startsWith("0.9.6-dream.") ? "Dream Synth OS "+info.version.split("dream.")[1]+(info.version.includes("-beta.")?"":"-alpha") : info.product+" "+info.version;
   const stock=stockVersion(id), openPocket=openPocketVersion(id);
   if (stock!==null) return "Stock V"+stock;
   if (openPocket) return "OpenPocket family · "+id.text;

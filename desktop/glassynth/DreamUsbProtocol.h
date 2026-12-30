@@ -99,17 +99,67 @@ inline Directory directory(const Exchange& x){
         first=b[0];}
     auto after=x(35,0,{});require(after.size()>=117&&get(after,0)==get(state,0)&&get(after,4)==d.bank&&get(after,8)==d.library,"Bank or library changed during refresh");return d;
 }
+struct BankRow{uint32_t revision=0,uid=0;uint8_t index=0,active=0,count=0,dirty=0,free=0;std::string name;};
+using BankList=std::array<BankRow,8>;
+inline BankList banks(const Exchange& x){
+    BankList list{};
+    for(int i=0;i<8;++i){auto b=x(67,0,{0,uint8_t(i)});
+        require(b.size()>=15&&b.size()<=46&&(b[13]&128)&&b[8]<8&&b[9]<=40&&b[10]<=14&&b[11]<=147&&b[14]<=40,"Invalid LIB6 bank list");
+        require(std::all_of(b.begin()+15,b.end(),[](auto c){return c>=32&&c<=126;}),"Invalid bank name");
+        list[i]={get(b,0),get(b,4),uint8_t(i),b[8],b[9],b[12],b[11],std::string(b.begin()+15,b.end())};
+        if(i)require(list[i].revision==list[0].revision&&list[i].active==list[0].active&&list[i].dirty==list[0].dirty,"Bank list changed");
+        if(list[i].uid)require(!list[i].name.empty(),"Missing bank name");
+    }
+    require(list[0].uid==1&&list[list[0].active].uid,"Missing DEFAULT or active bank");return list;
+}
+inline void selectBank(const Exchange& x,unsigned index,uint32_t revision,uint32_t uid){
+    require(index<8&&uid,"Invalid bank");auto current=banks(x);
+    require(current[index].revision==revision&&current[index].uid==uid&&!current[index].dirty,"Bank changed or unsaved hardware edits. Save first and refresh.");
+    Bytes cmd{4,uint8_t(index)};append(cmd,le(revision));append(cmd,le(uid));cmd.push_back(0); // never discard unsaved sound
+    x(67,0,cmd);auto after=banks(x);require(after[0].active==index&&after[index].uid==uid,"Bank switch outcome unverified");
+}
+using BankFiles=std::array<std::optional<Bytes>,40>;
+inline Bytes bankCommand(uint8_t action,const BankRow& row){
+    Bytes b{action,row.index};append(b,le(row.revision));append(b,le(row.uid));return b;
+}
+inline BankFiles readBank(const Exchange& x,const BankRow& row){
+    require(row.uid&&row.count<=40,"Missing bank");
+    BankFiles files{};
+    for(unsigned i=0;i<row.count;++i){Bytes raw;
+        for(unsigned offset=0;offset<1249;offset+=128){auto req=bankCommand(6,row);req.push_back(uint8_t(i));req.push_back(uint8_t(offset));req.push_back(uint8_t(offset>>8));
+            auto part=x(67,0,req);require(part.size()==std::min(128u,1249-offset),"Incomplete bank backup");append(raw,part);}
+        require(raw[0]<40&&!files[raw[0]],"Duplicate bank slot");
+        Bytes b(1260);set(b,0,0x36504c4c);set(b,4,1260);std::copy(raw.begin()+1,raw.end(),b.begin()+8);set(b,1256,crc(b));files[raw[0]]=std::move(b);
+    }
+    return files;
+}
+inline uint32_t crc32(const Bytes& b){uint32_t c=0xffffffffu;for(auto v:b){c^=v;for(int i=0;i<8;++i)c=(c>>1)^((c&1)?0xedb88320u:0u);}return ~c;}
+inline Bytes bankRecords(const BankFiles& files,const Modules& m){
+    Bytes rows;
+    for(size_t i=0;i<files.size();++i)if(files[i]){decode(*files[i],m);rows.push_back(uint8_t(i));rows.insert(rows.end(),files[i]->begin()+8,files[i]->end()-4);}
+    return rows;
+}
+inline void importBank(const Exchange& x,const Exchange& tx,const BankRow& empty,const std::string& name,const Bytes& records){
+    require(!empty.uid&&empty.index>0&&empty.index<8&&name.size()>=1&&name.size()<=31&&name.front()!=' '&&name.back()!=' '&&std::all_of(name.begin(),name.end(),[](auto c){return c>=32&&c<=126;}),"Invalid new bank");
+    require(records.size()%1249==0&&records.size()<=40*1249&&(records.size()/1249+2)/3<=empty.free,"Bank too large or insufficient space");
+    auto command=bankCommand(records.empty()?1:7,empty);
+    if(records.empty()){command.insert(command.end(),name.begin(),name.end());x(67,0,command);return;}
+    append(command,le(crc32(records)));command.insert(command.end(),name.begin(),name.end());
+    tx(1,uint16_t(records.size()),{0,0});
+    for(size_t at=0;at<records.size();at+=256)tx(2,uint16_t(at),Bytes(records.begin()+at,records.begin()+std::min(at+256,records.size())));
+    tx(68,uint16_t(records.size()),command);
+}
 inline Bytes read(const Exchange& x,int slot,uint32_t bank){require(slot>=0&&slot<40,"Invalid slot");Bytes result;for(unsigned off=0;off<1260;off+=128){auto req=le(bank);req.push_back(uint8_t(off));req.push_back(uint8_t(off>>8));auto b=x(33,uint16_t(slot),req);require(b.size()==std::min(128u,1260-off),"Incomplete LLP6");append(result,b);}return result;}
-inline void verify(const Exchange& x,const std::function<Exchange()>& newTransaction,const Values& v,const Modules& modules){
+inline void verify(const Exchange& x,const std::function<Exchange()>& newTransaction,const Values& v,const Modules& modules,std::array<bool,10>* verified=nullptr){
     struct Entry{uint32_t id,version,generation;};std::vector<Entry> entries;
     for(;;){auto b=x(5,uint16_t(entries.size()),{});require(b.size()%33==0&&b.size()<=132,"Invalid module directory");
         // Preserve pagination even for damaged entries; exclude them by version 0.
         for(size_t p=0;p<b.size();p+=33)entries.push_back({get(b,p),b[p+12]?0:get(b,p+4),get(b,p+8)});
         if(b.size()<132)break;
         require(entries.size()<=144,"Invalid module count");}
-    for(int m:chain(v[17])){auto& raw=modules[m];require(raw.size()>=20,"Missing factory module");auto it=std::find_if(entries.begin(),entries.end(),[&](const auto& e){return e.id==ids[m]&&e.version==get(raw,16);});require(it!=entries.end(),"Required Dream module missing or incompatible");
+    for(int m:chain(v[17])){if(verified&&(*verified)[m])continue;auto& raw=modules[m];require(raw.size()>=20,"Missing factory module");auto it=std::find_if(entries.begin(),entries.end(),[&](const auto& e){return e.id==ids[m]&&e.version==get(raw,16);});require(it!=entries.end(),"Required Dream module missing or incompatible");
         Bytes key{0};append(key,le(it->id));append(key,le(it->generation));auto readResource=newTransaction();
-        for(size_t p=0;p<raw.size();p+=128){auto b=readResource(44,uint16_t(p),key);size_t n=std::min(size_t(128),raw.size()-p);require(b.size()==n+2&&get(b,0,2)==raw.size()&&std::equal(b.begin()+2,b.end(),raw.begin()+p),"Installed module differs from factory image");}}
+        for(size_t p=0;p<raw.size();p+=128){auto b=readResource(44,uint16_t(p),key);size_t n=std::min(size_t(128),raw.size()-p);require(b.size()==n+2&&get(b,0,2)==raw.size()&&std::equal(b.begin()+2,b.end(),raw.begin()+p),"Installed module differs from factory image");}if(verified)(*verified)[m]=true;}
 }
 // A transfer needs the SAME token for begin, chunks and commit. The callback
 // for transfer is bound to this token; independent requests use new tokens.

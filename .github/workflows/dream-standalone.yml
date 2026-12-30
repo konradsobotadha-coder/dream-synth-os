@@ -1,8 +1,8 @@
-name: Dream Synth OS 0.7.1 standalone BlackBox
+name: Dream Synth OS 0.9.0-beta.1 standalone BlackBox
 on:
   workflow_dispatch:
   push:
-    branches: [alpha-0.7.1, alpha-0.7.2]
+    branches: [beta-0.9.0]
     paths:
       - 'blackbox/**'
       - 'dream-panel/**'
@@ -40,6 +40,15 @@ jobs:
           done
           cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx dream-panel/hybrid-native-check.c /tmp/{reed,glass,deep,poly}.o -lm -o /tmp/dream-native
           /tmp/dream-native
+          for name in pad harmonic chorus delay reverb freeze; do
+            cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process="${name}_process" -c "modules/pedal-effects/bowed-$name.c" -o "/tmp/$name.o"
+          done
+          for pair in velvet-reed:reed broken-glass:glass deep-resonance:deep vintage-poly:poly; do
+            mod="${pair%:*}"; symbol="${pair#*:}"
+            cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process="${symbol}_process" -c "modules/pedal-effects/$mod.c" -o "/tmp/$symbol.o"
+          done
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx dream-panel/full-chain-check.c /tmp/{pad,harmonic,chorus,delay,reverb,freeze,reed,glass,deep,poly}.o -lm -o /tmp/dream-full-chain
+          /tmp/dream-full-chain
       - name: Install hash-pinned JieLi native toolchain
         working-directory: compute
         run: |
@@ -53,8 +62,13 @@ jobs:
           sh tools/build.sh m12-pair
           python3 tests/package.py build/m12-unified
           python3 tests/package.py build/m12-modern
-          make -j2 $(printf 'build/modules/pedal-effects/bowed-%s.llfx ' pad harmonic chorus delay reverb freeze) $(printf 'build/modules/pedal-effects/%s.llfx ' glassynth velvet-reed broken-glass deep-resonance vintage-poly)
+          make -j2 $(printf 'build/modules/pedal-effects/bowed-%s.llfx ' pad harmonic chorus delay reverb freeze) $(printf 'build/modules/pedal-effects/%s.llfx ' velvet-reed broken-glass deep-resonance vintage-poly)
           python3 ../dream-panel/test-native-capacity.py .
+          # A beta plugin embeds the exact checked-in LLFX bytes. Reject a
+          # non-reproducible module build instead of shipping two sound engines.
+          for name in bowed-pad bowed-harmonic bowed-freeze bowed-chorus bowed-delay bowed-reverb velvet-reed broken-glass deep-resonance vintage-poly; do
+            cmp "build/modules/pedal-effects/$name.llfx" "../blackbox/web/modules/dream/$name.llfx"
+          done
           python3 ../blackbox/refresh-release.py .
           node tests/dream-standalone.mjs
           node tests/test-dream-sync.mjs
@@ -63,12 +77,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist/Dream-Synth-OS-0.7.1-BlackBox-EXPERIMENTAL
-          cp -a blackbox/launcher/. dist/Dream-Synth-OS-0.7.1-BlackBox-EXPERIMENTAL/
-          cp -a compute/web dist/Dream-Synth-OS-0.7.1-BlackBox-EXPERIMENTAL/installer
-          (cd dist/Dream-Synth-OS-0.7.1-BlackBox-EXPERIMENTAL && find . -type f -print0 | sort -z | xargs -0 sha256sum > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
+          mkdir -p dist/Dream-Synth-OS-0.9.0-beta.1-BlackBox
+          cp -a blackbox/launcher/. dist/Dream-Synth-OS-0.9.0-beta.1-BlackBox/
+          cp BETA-TESTING.md dist/Dream-Synth-OS-0.9.0-beta.1-BlackBox/
+          cp -a compute/web dist/Dream-Synth-OS-0.9.0-beta.1-BlackBox/installer
+          (cd dist/Dream-Synth-OS-0.9.0-beta.1-BlackBox && find . -type f -print0 | sort -z | xargs -0 sha256sum > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Synth-OS-0.7.1-BlackBox-installer-EXPERIMENTAL
+          name: Dream-Synth-OS-0.9.0-beta.1-BlackBox-installer
           path: dist/
           if-no-files-found: error

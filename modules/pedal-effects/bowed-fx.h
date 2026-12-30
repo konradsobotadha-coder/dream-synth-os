@@ -8,7 +8,7 @@
 enum { BC_N=(BFX_MAX_RATE*24/1000+4), BR_N=(BFX_MAX_RATE*40/1000+4) };
 enum { BFX_ON, BFX_MIX, BFX_A, BFX_B, BFX_COUNT };
 enum { BC_VINTAGE=BFX_COUNT, BC_COUNT };
-typedef struct { int16_t ring[2][BC_N]; unsigned pos; float phase, mix, depth, speed, wet[2], vintage; } BowChorus;
+typedef struct { int16_t ring[2][BC_N]; unsigned pos; float phase, mix, depth, speed, wet[2], vintage, driftPhase; } BowChorus;
 typedef struct { int16_t ring[4][BR_N]; unsigned pos[4]; float damp[4], mix, feedback, color; } BowReverb;
 GS_INLINE int16_t bfx_pack(float x){const float q=gs_clip(x,-1.f,.99996f)*32768.f;return (int16_t)(q+(q>=0.f?.5f:-.5f));}
 GS_INLINE int16_t bfx_feedback_pack(float x){return (int16_t)(gs_clip(x,-1.f,.99996f)*32768.f);}
@@ -18,7 +18,7 @@ GS_INLINE float bfx_read(const int16_t* ring,unsigned n,unsigned pos,float d){
     unsigned k=(unsigned)d; float a=d-(float)(int)k;
     unsigned i=pos>=k?pos-k:pos+n-k;
     unsigned j=i?i-1:n-1;
-    return bfx_unpack(ring[i])+(bfx_unpack(ring[j])-bfx_unpack(ring[i]))*a;
+    const float first=bfx_unpack(ring[i]);return first+(bfx_unpack(ring[j])-first)*a;
 }
 GS_INLINE void bow_chorus(BowChorus*s,float*l,float*r,const uint8_t*p,float rate){
     if(rate<8000.f||rate>BFX_MAX_RATE)return;
@@ -26,11 +26,13 @@ GS_INLINE void bow_chorus(BowChorus*s,float*l,float*r,const uint8_t*p,float rate
     s->mix+=smooth*((p[BFX_ON]?p[BFX_MIX]*.01f:0.f)-s->mix);
     s->depth+=smooth*(p[BFX_B]*.01f-s->depth);
     s->speed+=smooth*(p[BFX_A]*.01f-s->speed);
-    const float phase2=s->phase<.5f?s->phase+.5f:s->phase-.5f;
-    const float d0=rate*(.014f+.0045f*s->depth*bfx_wave(s->phase));
-    const float d1=rate*(.0145f+.0045f*s->depth*bfx_wave(phase2));
-    float a=bfx_read(s->ring[0],BC_N,s->pos,d0),b=bfx_read(s->ring[1],BC_N,s->pos,d1);
     s->vintage+=smooth*((p[BC_VINTAGE]?1.f:0.f)-s->vintage);
+    s->driftPhase+=.071f/rate;if(s->driftPhase>=1.f)s->driftPhase-=1.f;
+    const float drift=.00045f*s->vintage*bfx_wave(s->driftPhase);
+    const float phase2=s->phase<.5f?s->phase+.5f:s->phase-.5f;
+    const float d0=rate*(.014f+drift+.0045f*s->depth*bfx_wave(s->phase));
+    const float d1=rate*(.0145f-drift+.0045f*s->depth*bfx_wave(phase2));
+    float a=bfx_read(s->ring[0],BC_N,s->pos,d0),b=bfx_read(s->ring[1],BC_N,s->pos,d1);
     if(s->vintage>.00001f){
         float p3=s->phase+.25f;if(p3>=1.f)p3-=1.f;
         float p4=p3<.5f?p3+.5f:p3-.5f;
@@ -38,6 +40,8 @@ GS_INLINE void bow_chorus(BowChorus*s,float*l,float*r,const uint8_t*p,float rate
         float d3=rate*(.017f+.0030f*s->depth*bfx_wave(p4));
         float c=bfx_read(s->ring[1],BC_N,s->pos,d2),d=bfx_read(s->ring[0],BC_N,s->pos,d3);
         a+=s->vintage*.48f*(c-a);b+=s->vintage*.48f*(d-b);
+        // Wet-only soft tape compression; no extra buffer, dry delay or free-running sound.
+        a-=s->vintage*.10f*a*gs_abs(a);b-=s->vintage*.10f*b*gs_abs(b);
     }
     s->ring[0][s->pos]=bfx_pack(*l);s->ring[1][s->pos]=bfx_pack(*r);
     if(++s->pos==BC_N)s->pos=0;

@@ -1,14 +1,14 @@
 # Native macOS full validation — CircleCI
 
-Alpha 0.5.1 uses the same native Apple Silicon M4 Pro / Xcode 26.4.1
+Beta 0.9.0-beta.1 uses the same native Apple Silicon M4 Pro / Xcode 26.4.1
 runner previously used for the build-only fallback. Only arm64 AUv2 is
 built, targeting macOS 12.0. No Intel plug-in or VST3 for Mac is built.
 The public GitHub repository supplies the source; its desktop Actions
-workflow skips its macOS job on this dedicated branch; Windows and firmware CI still run.
+workflow skips its macOS job on the beta branch; Windows and firmware CI still run.
 
 ## Running
 
-Select branch alpha-0.5.1-retro-lcd in the existing connected CircleCI
+Select branch beta-0.9.0 in the existing connected CircleCI
 project. This configuration uses the existing job and does not change
 billing or request a paid plan. Actual execution depends on the
 organization's resource eligibility and available credits.
