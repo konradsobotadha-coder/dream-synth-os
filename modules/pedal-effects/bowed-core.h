@@ -44,11 +44,9 @@ GS_INLINE void bow_control(BowState *s,const uint8_t *raw,float sr) {
         bow_coeff(1760.f,sr,1.35f,&s->g[5],&s->a1[5],&s->a2[5],&s->a3[5]);
         s->dcA=gs_coeff(13.f,sr);s->sideA=gs_coeff(17.f,sr);
         s->fastA=gs_ms(12.f,sr);s->slowA=gs_ms(65.f,sr);
-        s->gateOpenA=gs_ms(2.f,sr);s->gateCloseA=gs_ms(80.f,sr);
         s->holdA=gs_ms(45.f,sr);
     }
     sx_control(&s->envelope,raw,sr,p[GS_ATTACK],p[GS_RELEASE]);
-    s->riseA=s->envelope.attack;
     s->fallA=gs_ms(40.f+330.f*p[GS_RELEASE]*p[GS_RELEASE],sr);
     // Touch moves the low-pass cutoff; the lower end remains intact for Bass VI.
     float cutoff=420.f+3100.f*p[GS_TONE]*p[GS_TONE]+2600.f*p[GS_SWEEP]*gs_clip(s->slow*8.f,0.f,1.f);
@@ -89,7 +87,6 @@ GS_INLINE float bow_sample(BowState *s,float x,const uint8_t *raw,float sr) {
     x=gs_clip(x,-4.f,4.f);
     s->dc+=s->dcA*(x-s->dc);float h=x-s->dc;
     float m=gs_abs(h);
-    s->fast+=(m-s->fast)*s->fastA;
     s->slow+=(m-s->slow)*s->slowA;
     const float swell=sx_step(&s->envelope,h,sr);
     float leveling=1.f/(.016f+s->slow);

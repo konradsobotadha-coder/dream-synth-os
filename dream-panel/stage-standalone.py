@@ -2,19 +2,19 @@
 """Stage a standalone Dream release with a pinned factory kit and upstream recovery."""
 from pathlib import Path
 import hashlib,json,shutil,subprocess,sys
-root=Path(sys.argv[1]).resolve();project=Path(__file__).resolve().parents[1];web=root/'web'; version='0.9.6-dream.0.6.0'; dest=web/'firmware'/version;dest.mkdir(exist_ok=True)
+root=Path(sys.argv[1]).resolve();project=Path(__file__).resolve().parents[1];web=root/'web'; version='0.9.6-dream.0.6.1'; dest=web/'firmware'/version;dest.mkdir(exist_ok=True)
 def edit(path,old,new):
  p=web/path;s=p.read_text();assert s.count(old)==1,(path,old);p.write_text(s.replace(old,new,1))
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 packages=[];common=None
 for target,profile in [('m12-unified','Legacy'),('m12-modern','Modern')]:
  src=root/'build'/target;meta=json.loads((src/'manifest.json').read_text());entry,=meta.pop('packages');assert entry['profile']==profile and meta['version']==version and (common is None or meta==common);common=meta
- name=f'Dream-Synth-OS-0.6.0-alpha-{profile}-BlackBox.fwsc';shutil.copyfile(src/entry['file'],dest/name);entry['file']=name;assert sha(dest/name)==entry['sha256'];packages.append(entry)
+ name=f'Dream-Synth-OS-0.6.1-alpha-{profile}-BlackBox.fwsc';shutil.copyfile(src/entry['file'],dest/name);entry['file']=name;assert sha(dest/name)==entry['sha256'];packages.append(entry)
 subprocess.run([sys.executable,str(project/'dream-panel/make-factory.py'),str(root),str(dest/'factory.json')],check=True)
-manifest=dict(common,packages=packages,dreamFactory={'file':'factory.json','sha256':sha(dest/'factory.json')},displayLabel='Dream Synth OS 0.6.0-alpha');(dest/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+manifest=dict(common,packages=packages,dreamFactory={'file':'factory.json','sha256':sha(dest/'factory.json')},displayLabel='Dream Synth OS 0.6.1-alpha');(dest/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
 shutil.copyfile(project/'dream-panel/dream-factory.js',web/'dream-factory.js')
 # Keep old releases available only through the inherited recovery / resume archive.
-edit('catalog.js','const builds = [\n  release("0.9.6", "47b80ffae7ecd2a8a0ed5df4bd576064f4622ae30963dfbedc43c8f9702c6254"),',f'const builds = [\n  {{...release("{version}", "{sha(dest/"manifest.json")}"), displayLabel:"Dream Synth OS 0.6.0-alpha"}},')
+edit('catalog.js','const builds = [\n  release("0.9.6", "47b80ffae7ecd2a8a0ed5df4bd576064f4622ae30963dfbedc43c8f9702c6254"),',f'const builds = [\n  {{...release("{version}", "{sha(dest/"manifest.json")}"), displayLabel:"Dream Synth OS 0.6.1-alpha"}},')
 edit('firmware-archive.js','=> [\n','=> [\n  release("0.9.6", "47b80ffae7ecd2a8a0ed5df4bd576064f4622ae30963dfbedc43c8f9702c6254"),\n')
 edit('catalog.js','import { sha256hex, verifyPackage } from "./pxpkg.js";','import { sha256hex, verifyPackage } from "./pxpkg.js";\nimport {prepareDreamFactory} from "./dream-factory.js";')
 edit('catalog.js','const { packages, label } = meta;','''const { packages, label } = meta;
@@ -24,7 +24,7 @@ edit('catalog.js','const { packages, label } = meta;','''const { packages, label
 edit('catalog.js','return {version,selection:version,build:meta.build,label,layout:"LIB6",llfxAbi:meta.llfxAbi,packageFor:modern=>load(modern)};','return {version,selection:version,build:meta.build,label,displayLabel:meta.displayLabel??label,layout:"LIB6",llfxAbi:meta.llfxAbi,factoryKit,packageFor:modern=>load(modern)};')
 edit('catalog.js','version, selection:version, file:entry.file, profile:entry.profile, llfxAbi:meta.llfxAbi, build:meta.build };','version, selection:version, file:entry.file, profile:entry.profile, llfxAbi:meta.llfxAbi, build:meta.build, factoryKit };')
 edit('stock-plan.js','import {readLibrary,convertLibrary,encodeLibrary,checkMigrationResources,upgradePanel,factoryLibrary} from "./lib6.js";','import {readLibrary,convertLibrary,encodeLibrary,checkMigrationResources,upgradePanel,factoryLibrary} from "./lib6.js";\nimport {seedDreamFactory} from "./dream-factory.js";')
-edit('stock-plan.js','const target=factoryLibrary(clean,build.llfxAbi==="1.6");','''const dream=build.version==="0.9.6-dream.0.6.0";
+edit('stock-plan.js','const target=factoryLibrary(clean,build.llfxAbi==="1.6");','''const dream=build.version==="0.9.6-dream.0.6.1";
     require(!dream || build.factoryKit,"Missing verified Dream factory kit.");
     const target=dream ? seedDreamFactory(clean,build.factoryKit) : factoryLibrary(clean,build.llfxAbi==="1.6");''')
 # Never replace the freshly seeded Dream library with the optional upstream pack on stock.
@@ -32,12 +32,12 @@ edit('installer.js','if (legacyLink || crossing || relocating) $("basic-modules"
 edit('installer.js','$("basic-modules").disabled=legacyLink || crossing || relocating || writing || probing || !build || !id;','$("basic-modules").disabled=legacyLink || crossing || relocating || clean || writing || probing || !build || !id;')
 edit('installer.js','const withBasic=!relocate && !legacyLink && $("basic-modules").checked;','const withBasic=!factory6(selected,build) && !relocate && !legacyLink && $("basic-modules").checked;')
 # Display identity without changing upstream USB wire tokens, backup formats or OTA protocol.
-edit('firmware-info.js','if (info) return info.product+" "+info.version;','if (info) return info.version==="0.9.6-dream.0.6.0" ? "Dream Synth OS 0.6.0-alpha" : info.product+" "+info.version;')
+edit('firmware-info.js','if (info) return info.product+" "+info.version;','if (info) return info.version==="0.9.6-dream.0.6.1" ? "Dream Synth OS 0.6.1-alpha" : info.version==="0.9.6-dream.0.6.0" ? "Dream Synth OS 0.6.0-alpha" : info.product+" "+info.version;')
 edit('stock.js','"Install COMPUTE "+build.version+"? This will erase factory sounds and settings.','"Install "+(build.displayLabel??build.label)+"? This will erase factory sounds and settings.')
-edit('installer.js','"COMPUTE "+targetVersion;','"Dream Synth OS 0.6.0-alpha";')
+edit('installer.js','"COMPUTE "+targetVersion;','"Dream Synth OS 0.6.1-alpha";')
 for name in ['installer.js','index.html']:
  p=web/name;s=p.read_text().replace('Install COMPUTE','Install Dream Synth OS').replace('COMPUTE — Modular Firmware for Black Box','Dream Synth OS — BlackBox installer');p.write_text(s)
-p=web/'index.html';s=p.read_text().replace('<strong id="pkgver" role="status">COMPUTE</strong>','<strong id="pkgver" role="status">Dream Synth OS 0.6.0-alpha</strong>').replace('<label class="chk"><input type="checkbox" id="basic-modules" disabled><span>Install Basic Pack <small>(48 native effects, replaces installed effects)</small></span></label>','<label class="chk" hidden><input type="checkbox" id="basic-modules" disabled><span>Install Basic Pack</span></label><p class="note">Stock installation includes 7 Dream DSP modules and 12 factory presets. Experimental firmware: physical hardware validation pending. Keep the verified stock backup.</p>').replace('COMPUTE is independent low-latency modular firmware','Dream Synth OS is independent low-latency modular firmware').replace('type="checkbox" checked><span>Share anonymous installation statistics','type="checkbox" disabled><span>Installation statistics disabled');p.write_text(s)
+p=web/'index.html';s=p.read_text().replace('<strong id="pkgver" role="status">COMPUTE</strong>','<strong id="pkgver" role="status">Dream Synth OS 0.6.1-alpha</strong>').replace('<label class="chk"><input type="checkbox" id="basic-modules" disabled><span>Install Basic Pack <small>(48 native effects, replaces installed effects)</small></span></label>','<label class="chk" hidden><input type="checkbox" id="basic-modules" disabled><span>Install Basic Pack</span></label><p class="note">Stock installation includes 7 Dream DSP modules and 12 factory presets. Experimental firmware: physical hardware validation pending. Keep the verified stock backup.</p>').replace('COMPUTE is independent low-latency modular firmware','Dream Synth OS is independent low-latency modular firmware').replace('type="checkbox" checked><span>Share anonymous installation statistics','type="checkbox" disabled><span>Installation statistics disabled');p.write_text(s)
 # No upstream analytics calls in this standalone distribution.
 (web/'telemetry.js').write_text('// SPDX-License-Identifier: GPL-3.0-only\nexport function bindTelemetryPreference(c){if(c){c.checked=false;c.disabled=true;}}\nexport function firmwareInstalled(){}\nexport function moduleInstalled(){}\n')
 # Retain compatible local effect library plus the seven original Dream packages.

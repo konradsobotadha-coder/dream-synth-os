@@ -2,6 +2,7 @@ name: Dream Synth Alpha AU arm64 - build only (unvalidated)
 on:
   workflow_dispatch:
   push:
+    branches-ignore: [alpha-0.7.0]
     paths:
       - '.github/workflows/dream-au-build-only.yml'
 permissions:

@@ -39,3 +39,9 @@ for body in range(5):
         w=[0]*14+[100,body,shape]
         assert unpack(pack(w),17)==w
 print('PASS: 33 values, both engines, optional freeze, packed fields, migration and schema rejection; synthetic LLFX template fixtures')
+
+for m in range(2,6):
+    vv=list(v);vv[17]=m
+    ob=dict(src,format="DreamSynth-7",values=vv)
+    assert from_native(to_native(ob,templates([*MODULES,*SYNTHS,FREEZE]),"NEW MODEL"))==ob
+print("PASS: four new mode IDs, DreamSynth-7 roundtrip")

@@ -1,3 +1,13 @@
+# Current release: 0.7.0-alpha Retro LCD
+
+See [the project overview](../README.md) and [BlackBox build documentation](../blackbox/README.md). The 0.6.x history below is superseded. Current native source is in blackbox/native, not generated from the historical panel overlays.
+
+# Current release: 0.6.1 Dark Studio (BlackBox firmware)
+The user selected the dark LCD variant. The standalone build applies `apply-dark-studio.py` after the vintage and brand overlays. Compact LIVE now displays A–D in one horizontal strip, actual enabled Dream effects, two 16-segment meters and a Freeze status footer. Legacy large-number mode and control gestures remain. The tuner draws a cached arc in 16-row strips; moving the marker repaints only two 11×11 windows. The note, cents, warnings and calibration remain native. Boot uses the same supplied vector, 216×134 2-bit antialiased raster (Inkscape supersample and 4× downsample), and the original 160 ms LED cadence. A release label fits below the progress rail; the build identifier is in About. No new DSP logic or storage schema.
+Tests use real upstream font renderers and checked LCD windows. Physical display, CPU/DMA, USB and stock installation/restoration are still unqualified.
+
+Historical notes follow; the older scene geometry and SAS logo size below are superseded in the standalone release.
+
 # Retro LCD Edition / Alpha 0.5.1
 The native preview is an exact-source overlay of pinned COMPUTE. Its 240×240 LCD uses the open Silkscreen bitmap faces already present in COMPUTE. The desktop embeds the same open font. The normal navigation, individual footswitch functions and scenes A–D remain. The Alpha 0.5.0 candidate removes the tuner from the settings menu and replaces the dual-foot chord as described below. The VST HOME screen retains the independent synthesis/chorus/delay/reverb states; native chain view retains the actual slot assignments rather than pretending that a scene is an FX bypass switch.
 

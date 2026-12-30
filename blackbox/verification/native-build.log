@@ -1,0 +1,6 @@
+Verified ELF entry, memory bounds and every loadable byte of app and RAM loader.
+loader: image 9616 B at 0x1c0a800 -> ota.bin 8176 B
+package build/m12-unified/COMPUTE-0.9.6-dream.0.7.0-Legacy-BlackBox.fwsc: 353284 B, identity BlackBox_976
+Verified ELF entry, memory bounds and every loadable byte of app and RAM loader.
+loader: image 9616 B at 0x1c0a800 -> ota.bin 8175 B
+package build/m12-modern/COMPUTE-0.9.6-dream.0.7.0-Modern-BlackBox.fwsc: 353283 B, identity BlackBox_977

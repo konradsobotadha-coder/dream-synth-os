@@ -3,8 +3,8 @@
 #include <cmath>
 #include <algorithm>
 namespace vintage {
-constexpr unsigned lcd=0xffcbd43c, ink=0xff1e2513, track=0xff86902d,
-                   graphite=0xff202222, amber=0xffcbd43c, key=0xffcbd43c;
+constexpr unsigned lcd=0xffd7e74e, ink=0xff131709, track=0xff86902d,
+                   graphite=0xff202222, amber=0xffd7e74e, key=0xffd7e74e;
 constexpr int sasWidth=82, sasHeight=51, sasTop=12;
 constexpr int sasX(int editorWidth) { return (editorWidth-sasWidth)/2; }
 // -60 dBFS to 0 dBFS, one segment per 3.75 dB.

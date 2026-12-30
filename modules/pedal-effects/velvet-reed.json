@@ -1,0 +1,180 @@
+{
+  "id": "0x44530001",
+  "version": 1,
+  "name": "VELVET REED",
+  "category": "PIT",
+  "abi_minor": 4,
+  "state_bytes": 1752,
+  "latency_frames": 0,
+  "sample_rate": 48000,
+  "parameters": [
+    {
+      "name": "MIX",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 100
+    },
+    {
+      "name": "TEXTURE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 72
+    },
+    {
+      "name": "OVERTONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 48
+    },
+    {
+      "name": "TONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 48
+    },
+    {
+      "name": "SWEEP",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 40
+    },
+    {
+      "name": "ATTACK",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 25
+    },
+    {
+      "name": "RELEASE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 66
+    },
+    {
+      "name": "LEVEL",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 72
+    },
+    {
+      "name": "RESONANCE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 53
+    },
+    {
+      "name": "SENSITIVITY",
+      "min": 0,
+      "max": 100,
+      "default": 62,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "VELVET",
+      "min": 0,
+      "max": 100,
+      "default": 55,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "BALANCE",
+      "min": 0,
+      "max": 100,
+      "default": 40,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "LEGATO",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "SUSTAIN",
+      "min": 0,
+      "max": 100,
+      "default": 65,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "LOW FOCUS",
+      "min": 0,
+      "max": 100,
+      "default": 56,
+      "step": 1,
+      "bits": 7
+    },
+    {
+      "name": "BODY",
+      "min": 0,
+      "max": 4,
+      "default": 3,
+      "step": 1,
+      "bits": 3,
+      "choices": [
+        "OFF",
+        "STRINGS",
+        "GLASS",
+        "REED",
+        "VELVET"
+      ]
+    },
+    {
+      "name": "SHAPE",
+      "min": 0,
+      "max": 63,
+      "default": 37,
+      "step": 1,
+      "bits": 6
+    }
+  ],
+  "micro_presets": [
+    {
+      "name": "VELVET REED",
+      "values": [
+        100,
+        72,
+        48,
+        48,
+        40,
+        25,
+        66,
+        72,
+        53,
+        62,
+        55,
+        40,
+        1,
+        65,
+        56,
+        3,
+        37
+      ]
+    }
+  ],
+  "no_jump_tables": true
+}

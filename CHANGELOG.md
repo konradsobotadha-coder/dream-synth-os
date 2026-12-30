@@ -1,0 +1,23 @@
+# Change log
+
+## 0.7.0-alpha — experimental
+
+- New native Retro LCD firmware, enlarged Dream Synth OS splash, accurate SAS logo, centered loading text, no performance-mode scene grid.
+- Current-preset display and SYN/FRZ/MOD/DLY/REV indicators; hold FX for engine selection, MOD+DLY for presets.
+- Removed amp and cabinet processing from the Dream chain; direct guitar synthesis.
+- Optimized Bowed Strings and Harmonic Synth. Added Velvet Reed, Broken Glass, Deep Resonance and Vintage Poly.
+- 90% fixed/adaptive DSP ceiling, 8/16-sample admission, nominal clock, no speculative block reduction while playing; corrected bypass/admission and calibration issues.
+- Authenticated factory kit with 11 modules and 16 presets; preserve existing LIB6 user banks on upgrade.
+- Shared 33-control DreamSynth-6/7 preset bridge; manual explicit USB import to pedal.
+- Windows x64 VST3 and macOS arm64 AU only; retro plugin UI, model/preset library, 50% master at noon.
+- Local native build, package CRC/layout checks, host DSP and sanitizer (address/undefined behavior, leak detection unavailable in sandbox), native/desktop partition parity, offline install/resume and factory tests.
+- Open: physical hardware measurements/flash recovery, Windows/macOS binaries and host validation.
+
+## 0.6.2-alpha
+Retro LCD direction accepted; current preset and module status replace scene grid, new boot design. Experimental fallback package retained.
+
+## 0.6.1-alpha
+Dark Studio presentation, SAS splash refinement, standalone firmware and installer; earlier scene presentation superseded.
+
+## 0.6.0-alpha
+Standalone BlackBox Legacy/Modern firmware and dedicated direct-stock installer; verified USB preset bridge and factory library; macOS AU only.

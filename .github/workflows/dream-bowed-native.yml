@@ -2,6 +2,7 @@ name: Dream Synth BOWED native LLFX
 on:
   workflow_dispatch:
   push:
+    branches-ignore: [alpha-0.7.0]
     paths:
       - 'modules/pedal-effects/bowed-*'
       - 'desktop/glassynth/test-bowed*'

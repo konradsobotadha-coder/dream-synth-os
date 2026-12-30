@@ -19,7 +19,7 @@ GS_INLINE float hs_band(GlassState*s,const DreamEnvelope*e1,unsigned i,float v,f
 }
 GS_INLINE float hs_sample(HarmonicState*state,float x,const uint8_t*p,float sr){
     GlassState*s=&state->core;DreamEnvelope*e=&state->envelope;
-    if(!s->tick){gs_control(s,p,sr);sx_control(e,p,sr,s->pole[GS_ATTACK],s->pole[GS_RELEASE]);s->tick=GS_CONTROL_INTERVAL; s->low=gs_coeff(125.f,sr);s->high=gs_coeff(900.f,sr);s->dcIn=gs_coeff(12.f,sr);s->dcWet=gs_coeff(18.f,sr);}--s->tick;
+    if(!s->tick){const unsigned init=!s->initialized;gs_control(s,p,sr);sx_control(e,p,sr,s->pole[GS_ATTACK],s->pole[GS_RELEASE]);s->tick=GS_CONTROL_INTERVAL;if(init){s->low=gs_coeff(125.f,sr);s->high=gs_coeff(900.f,sr);s->dcIn=gs_coeff(12.f,sr);s->dcWet=gs_coeff(18.f,sr);}}--s->tick;
     x=gs_clip(x,-4.f,4.f);
     s->inputDC+=s->dcIn*(x-s->inputDC);float h=x-s->inputDC;
     s->splitLow+=s->low*(h-s->splitLow);s->splitHigh+=s->high*(h-s->splitHigh);

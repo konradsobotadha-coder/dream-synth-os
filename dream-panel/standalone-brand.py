@@ -5,8 +5,8 @@ import sys
 root=Path(sys.argv[1])
 def edit(path, old, new):
  p=root/path;s=p.read_text();assert s.count(old)==1,(path,old);p.write_text(s.replace(old,new,1))
-edit('firmware/core/version.h','"0.9.6"','"0.9.6-dream.0.6.0"')
-edit('firmware/core/version.h','#endif','#endif\n#define DREAM_VERSION "0.6.0-alpha"')
+edit('firmware/core/version.h','"0.9.6"','"0.9.6-dream.0.6.1"')
+edit('firmware/core/version.h','#endif','#endif\n#define DREAM_VERSION "0.6.1-alpha"')
 edit('firmware/core/compute.c','lcd_text(8, 3, "COMPUTE " COMPUTE_VERSION','lcd_text(8, 3, "DREAM SYNTH " DREAM_VERSION')
 edit('firmware/hardware/m8_ui.h','line(1,COMPUTE_VERSION "  " BUILD_ID','line(1,DREAM_VERSION "  " BUILD_ID')
 edit('firmware/hardware/m8_ui.h','{"v" COMPUTE_VERSION,','{"v" DREAM_VERSION,')

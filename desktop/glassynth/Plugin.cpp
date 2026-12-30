@@ -2,6 +2,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "../../modules/pedal-effects/bowed-core.h"
 #include "../../modules/pedal-effects/bowed-harmonic-core.h"
+#include "../../modules/pedal-effects/dream-hybrid.h"
 #define BFX_MAX_RATE 192000
 #include "../../modules/pedal-effects/bowed-fx.h"
 #include "../../modules/pedal-effects/bowed-freeze.h"
@@ -10,10 +11,11 @@
 #include <cmath>
 
 #include "presets.generated.h"
-static const char* const programNames[BP_PROGRAMS]={"Dream Police Lead","Dream Police Rhythm","Candy Lead","Harmonic Synth","Bowed Swell Pad","Body Strings","Glass Strings","Reed Synth","Velvet Pad"};
+static const char* const programNames[BP_TOTAL_PROGRAMS]={"Dream Police Lead","Dream Police Rhythm","Candy Lead","Harmonic Synth","Bowed Swell Pad","Body Strings","Glass Strings","Reed Synth","Velvet Pad","Velvet Reed","Broken Glass","Deep Resonance","Vintage Poly"};
+static const char* const modelNames[BP_MODEL_COUNT]={"BOWED STRINGS","HARMONIC SYNTH","VELVET REED","BROKEN GLASS","DEEP RESONANCE","VINTAGE POLY"};
 static const char* const bp_names[BP_COUNT]={"Mix","Texture","Overtone","Tone","Sweep","Attack","Release","Level","Resonance","Chorus On","Chorus Mix","Chorus Rate","Chorus Depth","Reverb On","Reverb Mix","Reverb Decay","Reverb Damp","Synth Mode","Delay On","Delay Mix","Delay Time","Delay Feedback","Sensitivity","Velvet Attack","Harmonic Balance","Legato","Sustain","Low-End Focus","Body Resonance","Harmonic Shape","Vintage Chorus","Freeze Hold","Freeze Mix"};
 static const char* const bp_ids[BP_COUNT]={"mix","drive","octave","tone","sweep","attack","release","level","resonance","chorus_on","chorus_mix","chorus_rate","chorus_depth","reverb_on","reverb_mix","reverb_decay","reverb_damp","synth_mode","delay_on","delay_mix","delay_time","delay_feedback","sensitivity","velvet","harmonic_balance","legato","sustain","low_focus","body_resonance","harmonic_shape","vintage_chorus","freeze_hold","freeze_mix"};
-static int bp_max(int i){if(i==BP_BODY)return 4;if(i==BP_SHAPE)return 63;return i==BP_CH_ON||i==BP_RV_ON||i==BP_MODE||i==BP_DL_ON||i==BP_LEGATO||i==BP_VINTAGE||i==BP_FREEZE_ON?1:100;}
+static int bp_max(int i){if(i==BP_MODE)return BP_MODEL_COUNT-1;if(i==BP_BODY)return 4;if(i==BP_SHAPE)return 63;return i==BP_CH_ON||i==BP_RV_ON||i==BP_MODE||i==BP_DL_ON||i==BP_LEGATO||i==BP_VINTAGE||i==BP_FREEZE_ON?1:100;}
 #include <atomic>
 #include "PanelModel.h"
 #include "VintagePanel.h"
@@ -23,10 +25,12 @@ static int bp_max(int i){if(i==BP_BODY)return 4;if(i==BP_SHAPE)return 63;return 
 class GlassProcessor : public juce::AudioProcessor {
 public:
     GlassProcessor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)) {
-        for(int i=0;i<BP_COUNT;i++) { auto* v=new juce::AudioParameterInt(juce::ParameterID(bp_ids[i],1),bp_names[i],0,bp_max(i),bp_presets[0][i]); addParameter(v); params[i]=v; }
+        for(int i=0;i<BP_COUNT;i++) { auto* v=new juce::AudioParameterInt(juce::ParameterID(bp_ids[i],1),bp_names[i],0,i==BP_MODE?1:bp_max(i),bp_program_values(0)[i]); addParameter(v); params[i]=v; }
+        // Keep the original binary automation parameter unchanged. New models are appended.
+        engineModel=new juce::AudioParameterInt(juce::ParameterID("engine_model",1),"Extended Engine",0,4,0);addParameter(engineModel);
     }
     const juce::String getName() const override { return "Dream Synth"; }
-    void prepareToPlay(double sr,int) override { rate=(float)(std::isfinite(sr)&&sr>=8000.0?sr:48000.0); state={}; harmonic={}; lastMode=-1; chorus={}; delay={}; reverb={}; freeze.rate=0.f; resetFreeze.store(false); setLatencySamples(0); inputPeak.store(0); outputPeak.store(0); }
+    void prepareToPlay(double sr,int) override { rate=(float)(std::isfinite(sr)&&sr>=8000.0?sr:48000.0); state={}; harmonic={}; hybrid={}; lastMode=-1;modeFade=1.f; chorus={}; delay={}; reverb={}; freeze.rate=0.f; resetFreeze.store(false); setLatencySamples(0); inputPeak.store(0); outputPeak.store(0); }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();
@@ -35,12 +39,12 @@ public:
     }
     void processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&) override {
         juce::ScopedNoDenormals noDenormals;
-        uint8_t values[BP_COUNT]; for(int i=0;i<BP_COUNT;i++) values[i]=(uint8_t)params[i]->get();
-        uint8_t synth[SX_COUNT];bp_synth_values(values,synth);
+        uint8_t values[BP_COUNT]; for(int i=0;i<BP_COUNT;i++) values[i]=(uint8_t)value(i);
+        uint8_t synth[SX_COUNT],wet[SX_COUNT];bp_synth_values(values,synth);dh_params(synth,wet);
         uint8_t chorusParams[BC_COUNT];bp_chorus_values(values,chorusParams);
         if(resetFreeze.exchange(false))freeze.rate=0.f;
         const int mode=values[BP_MODE];
-        if(lastMode!=mode){state={};harmonic={};lastMode=mode;}
+        if(lastMode<0)lastMode=mode;const float fadeStep=1.f/(rate*.004f);
         const int in=getTotalNumInputChannels(),out=getTotalNumOutputChannels();
         if(b.getNumChannels()==0||in<1||out<1)return;
         auto* left=b.getWritePointer(0);
@@ -52,8 +56,16 @@ public:
             const float x=std::isfinite(left[n])?left[n]:0.f;
             const float y=(in>1&&right)?(std::isfinite(right[n])?right[n]:0.f):x;
             inPeak=std::max(inPeak,std::max(std::abs(x),std::abs(y)));
-            float l=values[BP_MODE]==BP_HARMONIC?hs_sample(&harmonic[0],x,synth,rate):bow_sample(&state[0],x,synth,rate);
-            float r=in>1?(values[BP_MODE]==BP_HARMONIC?hs_sample(&harmonic[1],y,synth,rate):bow_sample(&state[1],y,synth,rate)):l;
+            // Fade only the synth contribution before changing state. No dual engine, buffer or lookahead.
+            if(lastMode!=mode){modeFade=juce::jmax(0.f,modeFade-fadeStep);if(modeFade==0.f){state={};harmonic={};hybrid={};lastMode=mode;}}
+            else modeFade=juce::jmin(1.f,modeFade+fadeStep);
+            auto sample=[&](unsigned c,float input){
+                if(lastMode==BP_BOWED)return bow_sample(&state[c],input,synth,rate);
+                if(lastMode==BP_HARMONIC)return hs_sample(&harmonic[c],input,synth,rate);
+                return dh_sample(&hybrid[c],input,synth,wet,rate,(unsigned)(lastMode-2));
+            };
+            float l=sample(0,x)*modeFade;
+            float r=in>1?sample(1,y)*modeFade:l;
             bow_freeze(&freeze,&l,&r,values+BP_FREEZE_ON,rate);
             bow_chorus(&chorus,&l,&r,chorusParams,rate);
             bow_delay(&delay,&l,&r,values+BP_DL_ON,rate);
@@ -69,21 +81,29 @@ public:
     bool producesMidi() const override {return false;}
     bool isMidiEffect() const override {return false;}
     double getTailLengthSeconds() const override {return params[BP_FREEZE_ON]->get()?3600.:45.;}
-    int getNumPrograms() override {return BP_PROGRAMS;}
+    int getNumPrograms() override {return BP_TOTAL_PROGRAMS;}
     int getCurrentProgram() override {return program.load();}
-    void setCurrentProgram(int p) override {if(p<0||p>=BP_PROGRAMS)return; program.store(p); for(int i=0;i<BP_COUNT;i++) setParam(i,bp_presets[p][i]);}
-    const juce::String getProgramName(int p) override {return p>=0&&p<BP_PROGRAMS?programNames[p]:"";}
+    void setCurrentProgram(int p) override {if(p<0||p>=BP_TOTAL_PROGRAMS)return; program.store(p); for(int i=0;i<BP_COUNT;i++) setParam(i,bp_program_values(p)[i]);}
+    const juce::String getProgramName(int p) override {return p>=0&&p<BP_TOTAL_PROGRAMS?programNames[p]:"";}
     void changeProgramName(int,const juce::String&) override {}
     bool factoryUnchanged() const {
         const int p=program.load();
-        for(int i=0;i<BP_COUNT;i++)if(params[i]->get()!=bp_presets[p][i])return false;
+        for(int i=0;i<BP_COUNT;i++)if(value(i)!=bp_program_values(p)[i])return false;
         return true;
     }
     juce::AudioParameterInt& parameter(int i) {return *params[(size_t)i];}
-    void setParam(int i,int v) {params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)v));}
+    int value(int i) const {return i==BP_MODE&&engineModel->get()>0?engineModel->get()+1:params[i]->get();}
+    void setParam(int i,int v) {
+        if(i==BP_MODE){
+            v=juce::jlimit(0,BP_MODEL_COUNT-1,v);
+            engineModel->beginChangeGesture();engineModel->setValueNotifyingHost(engineModel->convertTo0to1((float)(v>=2?v-1:0)));engineModel->endChangeGesture();
+            if(v>=2)return;
+        }
+        params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)v));
+    }
     juce::String exportJson() const {
-        auto* obj=new juce::DynamicObject(); obj->setProperty("format","DreamSynth-6"); obj->setProperty("module","42575044"); obj->setProperty("program",program.load());
-        juce::Array<juce::var> arr; for(auto* p:params)arr.add(p->get()); obj->setProperty("values",arr);
+        auto* obj=new juce::DynamicObject(); obj->setProperty("format",value(BP_MODE)>1?"DreamSynth-7":"DreamSynth-6"); obj->setProperty("module","42575044"); obj->setProperty("program",program.load());
+        juce::Array<juce::var> arr; for(int i=0;i<BP_COUNT;i++)arr.add(value(i)); obj->setProperty("values",arr);
         return juce::JSON::toString(juce::var(obj));
     }
     bool importJson(const juce::String& txt) {
@@ -92,23 +112,23 @@ public:
         const auto format=o->getProperty("format").toString();
         const auto module=o->getProperty("module").toString();
         const bool legacy=format=="Glassynth-1", old=format=="DreamSynth-2", bowed3=format=="DreamBowed-3", bowed4=format=="DreamSynth-4", bowed5=format=="DreamSynth-5";
-        if((legacy||old)?module!="4753594e":((!bowed3&&!bowed4&&!bowed5&&format!="DreamSynth-6")||module!="42575044"))return false;
+        if((legacy||old)?module!="4753594e":((!bowed3&&!bowed4&&!bowed5&&format!="DreamSynth-6"&&format!="DreamSynth-7")||module!="42575044"))return false;
         const auto values=o->getProperty("values"); auto* arr=values.getArray();
         const int count=legacy?8:old?(int)GS_COUNT:bowed3?(int)BP_MODE:bowed4?(int)BP_DL_ON:bowed5?(int)BP_FOCUS:(int)BP_COUNT;
         if(!arr||arr->size()!=count)return false;
-        for(int i=0;i<count;i++)if(!(*arr)[i].isInt()||(int)(*arr)[i]<0||(int)(*arr)[i]>bp_max(i))return false;
+        for(int i=0;i<count;i++)if(!(*arr)[i].isInt()||(int)(*arr)[i]<0||(int)(*arr)[i]>(i==BP_MODE&&format!="DreamSynth-7"?1:bp_max(i)))return false;
         for(int i=0;i<count;i++)setParam(i,(int)(*arr)[i]);
-        if(legacy)setParam(GS_RESONANCE,bp_presets[0][GS_RESONANCE]);
-        if(legacy||old){for(int i=GS_COUNT;i<BP_COUNT;i++)setParam(i,(i==BP_CH_ON||i==BP_RV_ON)?0:bp_presets[0][i]);}
+        if(legacy)setParam(GS_RESONANCE,bp_program_values(0)[GS_RESONANCE]);
+        if(legacy||old){for(int i=GS_COUNT;i<BP_COUNT;i++)setParam(i,(i==BP_CH_ON||i==BP_RV_ON)?0:bp_program_values(0)[i]);}
         if(bowed3)setParam(BP_MODE,BP_BOWED);
-        if(count<BP_FOCUS){for(int i=BP_DL_ON;i<BP_FOCUS;i++)setParam(i,bp_presets[0][i]);setParam(BP_DL_ON,0);}
+        if(count<BP_FOCUS){for(int i=BP_DL_ON;i<BP_FOCUS;i++)setParam(i,bp_program_values(0)[i]);setParam(BP_DL_ON,0);}
         if(legacy||old)setParam(BP_MODE,BP_HARMONIC);
-        if(count<BP_COUNT)for(int i=BP_FOCUS;i<BP_COUNT;++i)setParam(i,bp_presets[0][i]);
+        if(count<BP_COUNT)for(int i=BP_FOCUS;i<BP_COUNT;++i)setParam(i,bp_program_values(0)[i]);
         resetFreeze.store(true);
         auto hint=o->getProperty("program");
-        int selected=hint.isInt()&&(int)hint>=0&&(int)hint<BP_PROGRAMS?(int)hint:0;
-        for(int p=0;p<BP_PROGRAMS;p++) {
-            bool equal=true;for(int i=0;i<BP_COUNT;i++)equal&=params[i]->get()==bp_presets[p][i];
+        int selected=hint.isInt()&&(int)hint>=0&&(int)hint<BP_TOTAL_PROGRAMS?(int)hint:0;
+        for(int p=0;p<BP_TOTAL_PROGRAMS;p++) {
+            bool equal=true;for(int i=0;i<BP_COUNT;i++)equal&=value(i)==bp_program_values(p)[i];
             if(equal){selected=p;break;}
         }
         program.store(selected);
@@ -128,7 +148,7 @@ private:
             peak.compare_exchange_strong(old,value,std::memory_order_relaxed);
     }
     std::atomic<float> inputPeak{0.f},outputPeak{0.f};
-    std::array<BowState,2> state{}; std::array<HarmonicState,2> harmonic{}; BowChorus chorus{}; BowDelay delay{}; BowReverb reverb{}; BowFreeze freeze{}; std::atomic<bool> resetFreeze{false}; std::array<juce::AudioParameterInt*,BP_COUNT> params{}; float rate=48000.f; int lastMode=-1; std::atomic<int> program{0};
+    std::array<BowState,2> state{}; std::array<HarmonicState,2> harmonic{}; std::array<DreamHybrid,2> hybrid{}; juce::AudioParameterInt* engineModel=nullptr;float modeFade=1.f; BowChorus chorus{}; BowDelay delay{}; BowReverb reverb{}; BowFreeze freeze{}; std::atomic<bool> resetFreeze{false}; std::array<juce::AudioParameterInt*,BP_COUNT> params{}; float rate=48000.f; int lastMode=-1; std::atomic<int> program{0};
 };
 
 namespace {
@@ -191,7 +211,7 @@ public:
             auto& b=rowButtons[i];auto& s=rowSliders[i];
             b.onClick=[this,i]{selectRow(i);};addChildComponent(b);
             s.setSliderStyle(juce::Slider::LinearHorizontal);
-            s.setTextBoxStyle(juce::Slider::TextBoxRight,true,90,25);s.setRange(0,100,1);
+            s.setTextBoxStyle(juce::Slider::TextBoxRight,true,150,25);s.setRange(0,100,1);
             s.setColour(juce::Slider::trackColourId,ink);s.setColour(juce::Slider::backgroundColourId,lcdTrack);s.setColour(juce::Slider::thumbColourId,ink);
             s.onDragStart=[this,i]{beginRowGesture(i);};
             s.onDragEnd=[this,i]{finishGesture(rowGesture[i]);};
@@ -214,7 +234,12 @@ public:
             refreshRows();repaint();
         };
         for(auto* b:{&paraPush,&prev,&next,&importButton,&exportButton,&syncButton,&holdButton})addAndMakeVisible(*b);
-        syncButton.setEnabled(false);syncButton.setTooltip("Direct hardware sync is not available; export/import JSON presets.");
+        syncButton.setTooltip("Export to the local BlackBox USB editor; no direct hardware write.");syncButton.onClick=[this]{choose(true);};
+        addAndMakeVisible(presetName);presetName.setTextToShowWhenEmpty("Preset name",muted);
+        addAndMakeVisible(savedPresets);savedPresets.setTextWhenNothingSelected("Select saved preset");
+        for(auto* b:{&saveLocal,&loadLocal,&newLocal})addAndMakeVisible(*b);
+        saveLocal.onClick=[this]{saveNamed();};loadLocal.onClick=[this]{loadNamed();};
+        newLocal.onClick=[this]{presetName.clear();presetName.grabKeyboardFocus();status.setText("Edit current sound, then Save as",juce::dontSendNotification);};refreshLibrary();
         for(int i=0;i<advancedCount;i++){
             auto& a=advancedSliders[i];const int param=advancedParams[i];
             a.setName(bp_names[param]);a.setSliderStyle(juce::Slider::LinearHorizontal);
@@ -240,38 +265,38 @@ public:
         next.onClick=[this]{load(processor.getCurrentProgram()+1);};
         importButton.onClick=[this]{choose(false);};exportButton.onClick=[this]{choose(true);};
         status.setColour(juce::Label::textColourId,muted);status.setJustificationType(juce::Justification::centredLeft);
-        status.setText("BOWED  /  BODY + FREEZE  /  native DSP prototype",juce::dontSendNotification);addAndMakeVisible(status);
-        setSize(920,744);go(panel::Home);refreshAdvanced();startTimerHz(30);
+        status.setText("DSP LIVE / 6 MODELS / EXPERIMENTAL",juce::dontSendNotification);addAndMakeVisible(status);
+        setSize(1190,744);go(panel::Home);refreshAdvanced();startTimerHz(30);
     }
     ~GlassEditor() override {
         stopTimer();endAllGestures();chooser.reset();setLookAndFeel(nullptr);
     }
     void paint(juce::Graphics& g) override {
         g.fillAll(black);
-        g.setColour(body);g.fillRoundedRectangle(8.f,8.f,904.f,728.f,12.f);
-        g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,904.f,728.f,12.f,1.f);
+        g.setColour(body);g.fillRoundedRectangle(8.f,8.f,1174.f,728.f,12.f);
+        g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,1174.f,728.f,12.f,1.f);
         drawLogo(g,26,23,3);
-        write(g,"ALPHA 0.6.0",244,25,145,24,12.f,muted);
-        if(sasLogo) sasLogo->drawWithin(g,juce::Rectangle<float>((float)vintage::sasX(getWidth()),(float)vintage::sasTop,(float)vintage::sasWidth,(float)vintage::sasHeight),juce::RectanglePlacement::centred,.9f);
+        write(g,"ALPHA 0.7.0",244,25,145,24,12.f,muted);
+        if(sasLogo) sasLogo->drawWithin(g,juce::Rectangle<float>((float)vintage::sasX(920),(float)vintage::sasTop,(float)vintage::sasWidth,(float)vintage::sasHeight),juce::RectanglePlacement::centred,.9f);
         g.setColour(edge);g.drawHorizontalLine(64,24,896);
         g.setColour(black);g.fillRoundedRectangle(173.f,79.f,574.f,264.f,10.f);
         g.setColour(lcd);g.fillRoundedRectangle(181.f,87.f,558.f,248.f,5.f);
         g.setColour(edge);g.drawRoundedRectangle(181.f,87.f,558.f,248.f,5.f,1.f);
         const auto active=processor.getCurrentProgram();
-        const auto code=juce::String("P0")+juce::String(active+1)+(processor.factoryUnchanged()?"":" *");
+        const auto code=juce::String("P")+juce::String(active+1).paddedLeft('0',2)+(processor.factoryUnchanged()?"":" *");
         write(g,juce::String(panel::titles[model.page]),198,95,335,23,17.f,ink,true);
         write(g,code,608,95,110,23,15.f,ink,false,juce::Justification::centredRight);
         g.setColour(ink.withAlpha(.65f));g.drawHorizontalLine(120,198.f,722.f);
         if(model.page==panel::Home){
-            write(g,processor.parameter(BP_MODE).get()==BP_HARMONIC?"HARMONIC SYNTH":"BOWED STRINGS",198,128,524,22,16.f,ink,true);
+            write(g,modelNames[processor.value(BP_MODE)],198,128,524,22,16.f,ink,true);
             g.setColour(ink);g.fillRect(198,154,524,39);
-            write(g,juce::String(programNames[active]).toUpperCase(),206,155,508,37,29.f,lcd,true);
-            const char* blocks[]={"SYN","MOD","DLY","REV"};
-            for(int i=0;i<4;i++){
-                const int x=198+i*133;
-                const bool enabled=i==0||(i==1&&processor.parameter(BP_CH_ON).get())||(i==2&&processor.parameter(BP_DL_ON).get())||(i==3&&processor.parameter(BP_RV_ON).get());
-                g.setColour(enabled?ink:lcdTrack);g.fillRoundedRectangle((float)x,201.f,125.f,33.f,3.f);
-                write(g,juce::String(blocks[i])+(enabled?" ON":" OFF"),x,201,125,33,13.f,enabled?lcd:ink,true,juce::Justification::centred);
+            write(g,(presetName.getText().isNotEmpty()?presetName.getText():juce::String(programNames[active])).toUpperCase(),206,155,508,37,29.f,lcd,true);
+            const char* blocks[]={"SYN","FRZ","MOD","DLY","REV"};
+            for(int i=0;i<5;i++){
+                const int x=198+i*106;
+                const bool enabled=i==0||(i==1&&processor.parameter(BP_FREEZE_ON).get())||(i==2&&processor.parameter(BP_CH_ON).get())||(i==3&&processor.parameter(BP_DL_ON).get())||(i==4&&processor.parameter(BP_RV_ON).get());
+                g.setColour(enabled?ink:lcdTrack);g.fillRoundedRectangle((float)x,201.f,100.f,33.f,3.f);
+                write(g,juce::String(blocks[i])+(enabled?" ON":" OFF"),x,201,100,33,13.f,enabled?lcd:ink,true,juce::Justification::centred);
             }
             meter(g,"IN",heldInput,244);meter(g,"OUT",heldOutput,266);
             write(g,juce::String("SELECT: ")+programNames[model.pending],198,288,524,18,14.f,ink);
@@ -303,6 +328,10 @@ public:
         write(g,"ATTACK / RELEASE",42,656,298,16,10.f,muted);
         for(int i=0;i<advancedCount;i++)write(g,advancedLabels[i],365,476+i*27,164,26,12.f,white,true);
         write(g,"FREEZE / HOLD",365,476+advancedCount*27,164,26,12.f,white,true);
+        g.setColour(edge);g.drawVerticalLine(916,72,722);
+        write(g,"PRESET LIBRARY",934,90,230,25,17.f,white,true);
+        write(g,"Saved locally / USB editor",934,120,230,24,12.f,muted);
+        write(g,"Export JSON to add to BlackBox",934,323,230,40,13.f,white);
     }
     void resized() override {
         master.setBounds(27,119,130,130);para.setBounds(763,119,130,130);
@@ -314,6 +343,7 @@ public:
         for(int i=0;i<advancedCount;i++)advancedSliders[i].setBounds(529,476+i*27,348,26);
         holdButton.setBounds(529,476+advancedCount*27,348,25);
         prev.setBounds(25,690,178,34);next.setBounds(717,690,178,34);status.setBounds(216,690,489,34);
+        presetName.setBounds(934,155,230,32);savedPresets.setBounds(934,197,230,32);saveLocal.setBounds(934,240,112,34);loadLocal.setBounds(1052,240,112,34);newLocal.setBounds(934,282,230,32);
     }
 private:
     static constexpr int advancedCount=6;
@@ -357,7 +387,7 @@ private:
     void editParam(int i,int v,int gesture){
         if(i<0||i>=BP_COUNT)return;
         auto& param=processor.parameter(i);
-        if(param.get()==v)return;
+        if(processor.value(i)==v)return;
         const bool ongoing=gesture==i;
         if(!ongoing)param.beginChangeGesture();
         processor.setParam(i,v);
@@ -369,7 +399,7 @@ private:
     void beginRowGesture(int i){selectRow(i);beginGesture(rowGesture[i],rowIndex(i));}
     void endAllGestures(){finishGesture(masterGesture);finishGesture(paraGesture);for(auto& i:rowGesture)finishGesture(i);for(auto& i:advancedGestures)finishGesture(i);}
     void selectRow(int i){finishGesture(paraGesture);model.select(i);syncPara();refreshRows();repaint();}
-    void load(int i){endAllGestures();processor.setCurrentProgram(panel::wrapPreset(i));go(panel::Home);}
+    void load(int i){endAllGestures();presetName.clear();processor.setCurrentProgram(panel::wrapPreset(i));go(panel::Home);}
     void go(panel::Page page){
         endAllGestures();model.go(page,processor.getCurrentProgram());
         for(int i=0;i<panel::pageCount;i++)tabs[i].setToggleState(i==page,juce::dontSendNotification);
@@ -378,9 +408,9 @@ private:
     void syncPara(){
         const bool home=model.page==panel::Home,editable=model.canEdit();
         para.setEnabled(home||editable);paraPush.setEnabled(home||editable);
-        if(home){para.setRange(0,BP_PROGRAMS-1,1);para.setValue(model.pending,juce::dontSendNotification);paraPush.setButtonText("LOAD");}
+        if(home){para.setRange(0,BP_TOTAL_PROGRAMS-1,1);para.setValue(model.pending,juce::dontSendNotification);paraPush.setButtonText("LOAD");}
         else if(editable){
-            if(model.editing){para.setRange(0,bp_max(model.parameter()),1);para.setValue(processor.parameter(model.parameter()).get(),juce::dontSendNotification);}
+            if(model.editing){para.setRange(0,bp_max(model.parameter()),1);para.setValue(processor.value(model.parameter()),juce::dontSendNotification);}
             else {para.setRange(0,panel::counts[model.page]-1,1);para.setValue(model.cursor,juce::dontSendNotification);}
             paraPush.setButtonText(model.editing?"OK":"EDIT");
         }else paraPush.setButtonText("N/A");
@@ -396,7 +426,7 @@ private:
             rowButtons[i].setToggleState(model.cursor==i,juce::dontSendNotification);
             if(!rowSliders[i].isMouseButtonDown()){
                 if(rowSliders[i].getMaximum()!=bp_max(param))rowSliders[i].setRange(0,bp_max(param),1);
-                if(param==BP_MODE)rowSliders[i].textFromValueFunction=[](double v){return juce::String(v>=.5?"SYN":"BOW");};
+                if(param==BP_MODE)rowSliders[i].textFromValueFunction=[](double v){return juce::String(modelNames[juce::jlimit(0,BP_MODEL_COUNT-1,(int)v)]);};
                 else if(param==BP_CH_ON||param==BP_RV_ON||param==BP_DL_ON||param==BP_LEGATO||param==BP_VINTAGE||param==BP_FREEZE_ON)rowSliders[i].textFromValueFunction=[](double v){return juce::String(v>=.5?"ON":"OFF");};
                 else if(param==BP_BODY)rowSliders[i].textFromValueFunction=[](double v){const char* names[]={"OFF","STRINGS","GLASS","REED","VELVET"};return juce::String(names[juce::jlimit(0,4,(int)v)]);};
                 else if(param==GS_ATTACK)rowSliders[i].textFromValueFunction=[](double v){return juce::String((int)(sx_attack_ms((float)v*.01f)+.5f))+" ms";};
@@ -406,7 +436,7 @@ private:
                 // Text entry is deliberately read-only: the time readout is a
                 // physical display of the normalized 0..100 dial position.
                 rowSliders[i].setTextBoxIsEditable(false);
-                rowSliders[i].setValue(processor.parameter(param).get(),juce::dontSendNotification);
+                rowSliders[i].setValue(processor.value(param),juce::dontSendNotification);
             }
         }
     }
@@ -414,7 +444,7 @@ private:
         heldInput=vintage::decay(heldInput,processor.takeInputPeak());
         heldOutput=vintage::decay(heldOutput,processor.takeOutputPeak());
         if(!master.isMouseButtonDown())master.setValue(processor.parameter(GS_LEVEL).get(),juce::dontSendNotification);
-        if(model.editing&&model.canEdit()&&!para.isMouseButtonDown())para.setValue(processor.parameter(model.parameter()).get(),juce::dontSendNotification);
+        if(model.editing&&model.canEdit()&&!para.isMouseButtonDown())para.setValue(processor.value(model.parameter()),juce::dontSendNotification);
         refreshRows();refreshAdvanced();repaint();
     }
     void refreshAdvanced(){
@@ -422,13 +452,24 @@ private:
         const bool hold=processor.parameter(BP_FREEZE_ON).get()!=0;
         holdButton.setToggleState(hold,juce::dontSendNotification);holdButton.setButtonText(hold?"ON / FROZEN":"OFF / LIVE");
     }
+    juce::File presetFolder() const {return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Dream Synth OS").getChildFile("Presets");}
+    void refreshLibrary(){savedPresets.clear(juce::dontSendNotification);savedFiles.clear();presetFolder().findChildFiles(savedFiles,juce::File::findFiles,false,"*.json");for(int i=0;i<savedFiles.size();i++)savedPresets.addItem(savedFiles[i].getFileNameWithoutExtension(),i+1);}
+    void saveNamed(){
+        auto name=juce::File::createLegalFileName(presetName.getText().trim());
+        if(name.isEmpty())name=programNames[processor.getCurrentProgram()];
+        auto folder=presetFolder();if(folder.createDirectory().failed()){status.setText("Cannot create preset folder",juce::dontSendNotification);return;}
+        auto file=folder.getNonexistentChildFile(name,".json",false);
+        if(file.replaceWithText(processor.exportJson())){presetName.setText(file.getFileNameWithoutExtension(),false);refreshLibrary();status.setText("Preset saved locally",juce::dontSendNotification);}
+        else status.setText("Preset save failed",juce::dontSendNotification);
+    }
+    void loadNamed(){int i=savedPresets.getSelectedId()-1;if(!juce::isPositiveAndBelow(i,savedFiles.size()))return;auto file=savedFiles[i];if(file.getSize()<4096&&processor.importJson(file.loadFileAsString())){presetName.setText(file.getFileNameWithoutExtension(),false);go(panel::Home);status.setText("Preset loaded",juce::dontSendNotification);}else status.setText("Preset invalid",juce::dontSendNotification);}
     void choose(bool save){
-        chooser=std::make_unique<juce::FileChooser>(save?"Export preset":"Import preset",juce::File{},"*.json");
+        chooser=std::make_unique<juce::FileChooser>(save?"Export preset":"Import preset",save?presetFolder().getChildFile(juce::File::createLegalFileName(presetName.getText().isNotEmpty()?presetName.getText():juce::String(programNames[processor.getCurrentProgram()]))+".json"):presetFolder(),"*.json");
         auto safe=juce::Component::SafePointer<GlassEditor>(this);
         chooser->launchAsync(juce::FileBrowserComponent::canSelectFiles|(save?juce::FileBrowserComponent::saveMode|juce::FileBrowserComponent::warnAboutOverwriting:juce::FileBrowserComponent::openMode),[safe,save](const juce::FileChooser& f){
             if(!safe)return;auto file=f.getResult();if(file==juce::File{})return;
             const bool ok=save?file.withFileExtension("json").replaceWithText(safe->processor.exportJson()):(file.getSize()<4096&&safe->processor.importJson(file.loadFileAsString()));
-            if(ok&&!save)safe->go(panel::Home);
+            if(ok&&!save){safe->presetName.setText(file.getFileNameWithoutExtension(),false);safe->go(panel::Home);}
             safe->status.setText(ok?(save?"Preset exported":"Preset loaded"):"Preset / file error",juce::dontSendNotification);
         });
     }
@@ -440,7 +481,8 @@ private:
     std::array<juce::Slider,4> rowSliders;
     juce::Slider master,para;
     std::array<juce::Slider,advancedCount> advancedSliders;
-    juce::TextButton paraPush{"LOAD"},prev{"< PREV"},next{"NEXT >"},importButton{"IMPORT"},exportButton{"EXPORT"},syncButton{"SYNC"},holdButton{"OFF / LIVE"};
+    juce::TextButton paraPush{"LOAD"},prev{"< PREV"},next{"NEXT >"},importButton{"IMPORT"},exportButton{"EXPORT"},syncButton{"TO DEVICE"},holdButton{"OFF / LIVE"};
+    juce::TextEditor presetName;juce::ComboBox savedPresets;juce::Array<juce::File> savedFiles;juce::TextButton saveLocal{"SAVE AS"},loadLocal{"LOAD"},newLocal{"NEW PRESET"};
     juce::Label status;std::unique_ptr<juce::FileChooser> chooser;
     int masterGesture=-1,paraGesture=-1;std::array<int,4> rowGesture{{-1,-1,-1,-1}};
     std::array<int,advancedCount> advancedGestures{{-1,-1,-1,-1,-1,-1}};

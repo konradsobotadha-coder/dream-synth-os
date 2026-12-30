@@ -11,9 +11,9 @@ edit('editor.html','accept=".llp" hidden','accept=".llp,.json" hidden')
 edit('editor.html','>Export saved</button>','>Export saved</button>\n          <button id="live-export-dream" title="Export saved DSP settings only; pedal scenes, gate, MIDI and captured Freeze audio are not exported">Export Dream JSON</button>')
 edit('editor.js','readPreset,writePreset,writeWorkingPreset','readPreset,writePreset,validatePreset,resourceReader,writeWorkingPreset')
 edit('editor.js','  function controls() {','''  const dreamUSB=()=>selectedDevice?.transport==="USB" && !selectedDevice.demo &&
-    selectedDevice.firmwareInfo?.version==="0.9.6-dream.0.6.0" && selectedDevice.firmwareInfo?.abi==="1.6";
+    ["0.9.6-dream.0.6.0","0.9.6-dream.0.6.1"].includes(selectedDevice.firmwareInfo?.version) && selectedDevice.firmwareInfo?.abi==="1.6";
   async function dreamContext(link) {
-    if(!dreamUSB()) throw Error("Dream JSON requires Dream Synth OS 0.6.0 over USB.");
+    if(!dreamUSB()) throw Error("Dream JSON requires Dream Synth OS 0.6.x over USB.");
     const {loadBuild,defaultVersion}=await import("./catalog.js");
     const {factoryKit}=await loadBuild(defaultVersion,null);
     if(!factoryKit) throw Error("Verified Dream factory kit missing.");
