@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           bash blackbox/prepare.sh compute
-          for test in dream-panel/test-*.c; do cc -std=c11 -O2 -Wall -Wextra -Werror "$test" -o /tmp/dream-test; /tmp/dream-test; done
+          for test in dream-panel/test-*.c; do cc -std=c11 -O2 -Wall -Wextra -Werror -I compute/firmware/hardware "$test" -o /tmp/dream-test; /tmp/dream-test; done
           for name in tone envelope stress extended; do
             cc -std=c11 -O2 -Wall -Wextra -Werror "desktop/glassynth/test-bowed-$name.c" -lm -o /tmp/dream-test; /tmp/dream-test
           done
