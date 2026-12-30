@@ -235,12 +235,14 @@ public:
             refreshRows();repaint();
         };
         for(auto* b:{&paraPush,&prev,&next,&importButton,&exportButton,&syncButton,&holdButton})addAndMakeVisible(*b);
-        syncButton.setButtonText("SYNC USB");syncButton.setTooltip("Refresh BlackBox slots via the local Dream USB editor");syncButton.onClick=[this]{refreshDeviceSlots();};
+        syncButton.setButtonText("SYNC USB");syncButton.setTooltip("Connect directly to BlackBox USB MIDI");syncButton.onClick=[this]{if(haveDevice()){bridge.disconnect();invalidateDevice();bridgeMessage("USB disconnected");updateSyncControls();}else refreshDeviceSlots();};
         for(auto* b:{&deviceRefresh,&deviceRead,&deviceSend})addAndMakeVisible(*b);
-        addAndMakeVisible(deviceSlots);addAndMakeVisible(deviceStatus);
+        addAndMakeVisible(deviceSlots);addAndMakeVisible(deviceStatus);addAndMakeVisible(midiIn);addAndMakeVisible(midiOut);
+        midiIn.setTextWhenNothingSelected("USB MIDI IN");midiOut.setTextWhenNothingSelected("USB MIDI OUT");
+        midiIn.onChange=[this]{bridge.disconnect();invalidateDevice();updateSyncControls();};midiOut.onChange=[this]{bridge.disconnect();invalidateDevice();updateSyncControls();};refreshPorts();
         deviceStatus.setColour(juce::Label::textColourId,muted);
         deviceStatus.setJustificationType(juce::Justification::topLeft);
-        deviceStatus.setText("Start Dream USB editor. Connect BlackBox and enable plugin sync.",juce::dontSendNotification);
+        deviceStatus.setText("Connect BlackBox via USB. Select MIDI IN / OUT, then refresh.",juce::dontSendNotification);
         deviceSlots.setTextWhenNothingSelected("Select device slot");
         deviceSlots.onChange=[this]{cancelConfirmation();updateSyncControls();};
         presetName.onTextChange=[this]{cancelConfirmation();updateSyncControls();};
@@ -358,7 +360,7 @@ public:
         holdButton.setBounds(529,476+advancedCount*27,348,25);
         prev.setBounds(25,690,178,34);next.setBounds(717,690,178,34);status.setBounds(216,690,489,34);
         presetName.setBounds(934,155,230,32);savedPresets.setBounds(934,197,230,32);saveLocal.setBounds(934,240,112,34);loadLocal.setBounds(1052,240,112,34);newLocal.setBounds(934,282,230,32);
-        deviceSlots.setBounds(934,366,230,32);deviceRefresh.setBounds(934,406,230,32);deviceRead.setBounds(934,446,230,32);deviceSend.setBounds(934,486,230,36);deviceStatus.setBounds(934,529,230,133);
+        midiIn.setBounds(934,362,230,27);midiOut.setBounds(934,394,230,27);deviceRefresh.setBounds(934,426,230,31);deviceSlots.setBounds(934,462,230,30);deviceRead.setBounds(934,497,230,31);deviceSend.setBounds(934,533,230,34);deviceStatus.setBounds(934,574,230,89);
     }
 private:
     static constexpr int advancedCount=6;
@@ -474,18 +476,30 @@ private:
     bool slotReady() const{return haveDevice()&&deviceSlots.getSelectedId()>=1&&deviceSlots.getSelectedId()<=40;}
     void updateSyncControls(){
         const bool idle=!bridge.busy();
-        deviceRefresh.setEnabled(idle);syncButton.setEnabled(idle);deviceSlots.setEnabled(idle&&haveDevice());
+        deviceRefresh.setEnabled(idle);syncButton.setEnabled(idle);syncButton.setButtonText(haveDevice()?"DISCONNECT":"SYNC USB");midiIn.setEnabled(idle);midiOut.setEnabled(idle);deviceSlots.setEnabled(idle&&haveDevice());
         deviceRead.setEnabled(idle&&slotReady()&&!deviceNames[deviceSlots.getSelectedId()-1].isVoid());
         deviceSend.setEnabled(idle&&slotReady());
     }
     void invalidateDevice(){deviceSession.clear();deviceNames.clear();deviceSlots.clear(juce::dontSendNotification);cancelConfirmation();}
     void queueDevice(juce::var request,const juce::String& op){
         auto error=bridge.start(request);if(error.isNotEmpty()){invalidateDevice();bridgeMessage(error);updateSyncControls();return;}
-        bridgeOp=op;bridgeMessage("Waiting for USB editor...");updateSyncControls();
+        bridgeOp=op;bridgeMessage("Communicating with BlackBox USB...");updateSyncControls();
+    }
+    void refreshPorts(){
+        auto refill=[](juce::ComboBox& box,juce::Array<juce::MidiDeviceInfo>& old,const juce::Array<juce::MidiDeviceInfo>& now){
+            juce::String previous;int selected=box.getSelectedId()-1;if(juce::isPositiveAndBelow(selected,old.size()))previous=old[selected].identifier;
+            old=now;box.clear(juce::dontSendNotification);int found=0,automatic=0,matches=0;
+            for(int i=0;i<old.size();++i){auto n=old[i].name;box.addItem(n,i+1);if(old[i].identifier==previous)found=i+1;
+                auto compact=n.toLowerCase().removeCharacters(" -_");if(compact.contains("blackbox")){automatic=i+1;++matches;}}
+            box.setSelectedId(found?found:matches==1?automatic:0,juce::dontSendNotification);
+        };
+        refill(midiIn,inputPorts,juce::MidiInput::getAvailableDevices());refill(midiOut,outputPorts,juce::MidiOutput::getAvailableDevices());
     }
     void refreshDeviceSlots(){
         if(bridge.busy())return;
-        invalidateDevice();auto req=DreamSyncClient::object();DreamSyncClient::put(req,"op","list");queueDevice(req,"list");
+        refreshPorts();invalidateDevice();const int in=midiIn.getSelectedId()-1,out=midiOut.getSelectedId()-1;
+        if(!juce::isPositiveAndBelow(in,inputPorts.size())||!juce::isPositiveAndBelow(out,outputPorts.size())){bridgeMessage("Select BlackBox USB MIDI IN and OUT, then refresh.");updateSyncControls();return;}
+        bridge.selectPorts(inputPorts[in].identifier,outputPorts[out].identifier);auto req=DreamSyncClient::object();DreamSyncClient::put(req,"op","list");queueDevice(req,"list");
     }
     juce::var slotRequest(const char* op){
         auto req=DreamSyncClient::object();DreamSyncClient::put(req,"op",op);
@@ -576,7 +590,7 @@ private:
     juce::TextEditor presetName;juce::ComboBox savedPresets;juce::Array<juce::File> savedFiles;juce::TextButton saveLocal{"SAVE AS"},loadLocal{"LOAD"},newLocal{"NEW PRESET"};
     juce::Label status;std::unique_ptr<juce::FileChooser> chooser;
     DreamSyncClient bridge;juce::String bridgeOp,deviceSession;juce::var deviceBank,stagedWrite;
-    juce::Array<juce::var> deviceNames;juce::ComboBox deviceSlots;
+    juce::Array<juce::var> deviceNames;juce::ComboBox deviceSlots,midiIn,midiOut;juce::Array<juce::MidiDeviceInfo> inputPorts,outputPorts;
     juce::TextButton deviceRefresh{"REFRESH DEVICE"},deviceRead{"READ TO PLUGIN"},deviceSend{"SEND TO DEVICE"};
     juce::Label deviceStatus;int syncTick=0;
     int masterGesture=-1,paraGesture=-1;std::array<int,4> rowGesture{{-1,-1,-1,-1}};

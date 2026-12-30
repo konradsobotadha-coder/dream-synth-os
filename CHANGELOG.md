@@ -2,8 +2,8 @@
 
 ## 0.7.2-alpha — desktop USB preset manager
 
-- Refresh/read/send saved presets through the same local USB editor and the established SysEx API. Explicit write confirmation, bank/session guards, deadline, package validation and read-back.
-- No firmware ABI or DSP changes; requires firmware 0.7.1 and matching modules. Local tests use real factory images and simulated USB; physical transfer and format-specific plugin builds require separate validation.
+- Refresh/read/send saved presets directly through native USB-MIDI from VST3/AU, without a companion application, using the established SysEx API. Explicit write confirmation, bank/session guards, deadline, package validation and read-back.
+- No firmware ABI or DSP changes; requires firmware 0.7.1 and matching modules. Native codec tests compare all thirteen real factory presets byte-for-byte with the existing JS reference; physical transfer and format-specific plugin builds require separate validation.
 
 ## 0.7.1-alpha — experimental field stability update
 

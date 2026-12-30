@@ -35,39 +35,3 @@ export async function syncRequest(req,api) {
   if(after.names[slot]!==req.name||!same(dreamValues(actual),desired))fail("Write acknowledgement received but read-back differs. Refresh device.");
   return {slot,name:req.name,bank:after.bank,names:after.names,session:api.session,firmware:api.firmware,verified:true};
 }
-export function attachDreamSync(button,label,ready,handle) {
-  if(!button||!label||location.hostname!=="127.0.0.1")return;
-  button.hidden=false;
-  let token="",session="",active=false,busy=false;
-  async function post(path,payload) {
-    const res=await fetch("/__dream_bridge/"+path,{method:"POST",headers:{"Content-Type":"application/json","X-Dream-Bridge":token},body:JSON.stringify(payload),cache:"no-store"});
-    if(!res.ok)throw Error("Local bridge unavailable ("+res.status+")");
-    return res.json();
-  }
-  button.onclick=async()=>{
-    if(busy)return;
-    if(active){active=false;session="";button.textContent="Enable plugin sync";label.textContent="Disabled";return;}
-    if(!navigator.locks){label.textContent="Use Chrome or Edge with Web Locks.";return;}
-    try {
-      const r=await fetch("/__dream_bridge/info",{cache:"no-store"});
-      if(!r.ok)throw Error("Start the local Dream Synth launcher.");
-      const info=await r.json();token=info.token;
-      if(typeof token!=="string"||token.length!==64)throw Error("Invalid bridge");
-      session=crypto.randomUUID();active=true;button.textContent="Disable plugin sync";label.textContent="Waiting for connected BlackBox";
-    }catch(e){label.textContent=e.message;}
-  };
-  setInterval(async()=>{
-    if(!active||busy||!ready())return;
-    busy=true;button.disabled=true;
-    try {
-      const {request}=await post("take",{});
-      if(!request)return;
-      let response;
-      try {response={ok:true,...await handle(request,session)};}
-      catch(e){response={ok:false,error:String(e.message||e)};}
-      await post("complete",{id:request.id,...response});
-      label.textContent=response.ok?"Plugin request completed":response.error;
-    } catch(e){label.textContent=e.message;}
-    finally{busy=false;button.disabled=false;}
-  },400);
-}

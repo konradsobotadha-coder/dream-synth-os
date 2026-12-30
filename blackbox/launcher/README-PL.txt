@@ -13,17 +13,16 @@ INSTALACJA
 ZMIANY
 Retro LCD, powiększony Dream Synth OS, logo SAS, ekran bieżącego presetu i pięciu modułów; brak Performance Mode. FX: synteza, hold FX: wybór silnika. MOD+DLY: zarządzanie presetami. FX+AMP: tuner. Oba footswitche: Freeze. HOME+FX: recovery. Wzmacniacz/kolumna nie są częścią Dream DSP.
 Silniki: Bowed Strings, Harmonic Synth, Velvet Reed, Broken Glass, Deep Resonance, Vintage Poly. 90% maksymalny budżet DSP, nominalny zegar, dopuszczane bloki 8/16, bez celowych prób przeciążeniowych podczas gry. 1,4 ms jest celem, NIE zmierzoną latencją urządzenia.
-Presety: wtyczka eksportuje DreamSynth-6 (stare modele) lub DreamSynth-7 (nowe modele), 33 wspólne wartości. USB editor: Import .llp / Dream JSON, wybór slotu i jawne potwierdzenie. Nie ma bezpośredniego zapisu z DAW.
+Presety: wtyczka eksportuje DreamSynth-6 (stare modele) lub DreamSynth-7 (nowe modele), 33 wspólne wartości. USB editor: Import .llp / Dream JSON, wybór slotu i jawne potwierdzenie. Plugin 0.7.2 ma osobny, wbudowany Preset Manager USB; nie wymaga uruchamiania instalatora ani edytora.
 
 UWAGA. Eksperymentalna wersja, przeznaczona do kontrolowanych testów laboratoryjnych na urządzeniu z możliwością przywrócenia. Obie paczki natywne przeszły kompilację i weryfikację CRC/loader/układu pamięci. Offline sprawdzono 11 modułów, 16 presetów i obszary chronione. Nie wykonano fizycznego flashowania, pomiaru obciążenia/latencji ani testu przywracania stock. Nie używaj na koncercie zanim przejdzie testy fizyczne.
 Kod źródłowy, GPL i instrukcje kompilacji desktop VST3 Windows x64 oraz AU macOS arm64 są w osobnej paczce źródłowej Dream Synth OS 0.7.1. Instalator NIE zawiera skompilowanych pluginów.
 
 
 PRESET MANAGER — PLUGIN 0.7.2 / FIRMWARE 0.7.1
-1. Włącz ten lokalny launcher i przejdź do Editor w Chrome lub Edge.
-2. Połącz BlackBox przez USB, wybierz docelowy bank i kliknij Enable plugin sync. Pozostaw okno edytora otwarte (najlepiej widoczne).
-3. W pluginie kliknij SYNC USB (lub REFRESH DEVICE). Wybierz slot; READ TO PLUGIN pobiera zapisany preset. SAVE AS zapisuje go lokalnie.
-4. Przygotuj brzmienie i nazwę do 16 znaków ASCII. Zatrzymaj grę, kliknij SEND TO DEVICE, sprawdź komunikat i kliknij CONFIRM SEND.
-5. Oczekuj Saved to BlackBox / read-back verified. Preset zapisuje się w banku, ale nie jest automatycznie aktywowany.
-6. Jeśli odpowiedź nie nadejdzie, odśwież urządzenie przed kolejną próbą. Nigdy nie ponawiaj zapisu automatycznie.
-Wymagany aktualny firmware 0.7.1 i odpowiadające mu moduły (cztery rozszerzone modele w wersji 2). Transfer dotyczy parametrów DSP, nie konfiguracji MIDI/pedału. W razie ograniczeń sandboxu DAW nadal działa eksport/import JSON. Transfer może zatrzymać audio na czas zapisu Flash; nie używaj go podczas występu.
+Zamknij instalator/edytor przed synchronizacją. Nie są potrzebne.
+Podłącz BlackBox przez USB, wybierz porty MIDI IN / OUT w pluginie, kliknij REFRESH DEVICE.
+READ TO PLUGIN pobiera zapisany preset. SEND TO DEVICE + CONFIRM SEND zapisuje preset.
+Po udanym zapisie plugin odczytuje dane do weryfikacji; nie aktywuje presetu automatycznie.
+Wymagany aktualny firmware 0.7.1 i odpowiadające mu moduły, w tym cztery modele w wersji 2.
+Zapisuj pomiędzy utworami. Jeżeli DAW blokuje port MIDI, zwolnij go w ustawieniach DAW.

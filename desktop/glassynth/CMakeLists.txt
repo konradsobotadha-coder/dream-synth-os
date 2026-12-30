@@ -40,10 +40,23 @@ juce_add_plugin(Glassynth COMPANY_NAME "Dream Synth OS"
   IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE
   COPY_PLUGIN_AFTER_BUILD FALSE VST3_CATEGORIES Fx)
 juce_add_binary_data(DreamVintageFont SOURCES fonts/dream_lcd.ttf assets/sas_logo.svg)
-target_sources(Glassynth PRIVATE Plugin.cpp PanelModel.h VintagePanel.h DreamSyncClient.h)
+juce_add_binary_data(DreamUsbModules NAMESPACE DreamUsbModules HEADER_NAME DreamUsbModules.h SOURCES
+  ../../blackbox/web/modules/dream/bowed-pad.llfx
+  ../../blackbox/web/modules/dream/bowed-harmonic.llfx
+  ../../blackbox/web/modules/dream/velvet-reed.llfx
+  ../../blackbox/web/modules/dream/broken-glass.llfx
+  ../../blackbox/web/modules/dream/deep-resonance.llfx
+  ../../blackbox/web/modules/dream/vintage-poly.llfx
+  ../../blackbox/web/modules/dream/bowed-freeze.llfx
+  ../../blackbox/web/modules/dream/bowed-chorus.llfx
+  ../../blackbox/web/modules/dream/bowed-delay.llfx
+  ../../blackbox/web/modules/dream/bowed-reverb.llfx)
+target_sources(Glassynth PRIVATE Plugin.cpp PanelModel.h VintagePanel.h DreamSyncClient.h DreamUsbProtocol.h)
 target_compile_definitions(Glassynth PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(Glassynth PRIVATE DreamVintageFont juce::juce_audio_utils juce::juce_recommended_config_flags)
+target_link_libraries(Glassynth PRIVATE DreamVintageFont DreamUsbModules juce::juce_audio_utils juce::juce_recommended_config_flags)
 if(BUILD_TESTING)
+  add_executable(dream_usb_test test-dream-usb.cpp)
+  add_test(NAME dream-usb COMMAND dream_usb_test "${CMAKE_CURRENT_SOURCE_DIR}/../../blackbox/web/modules/dream")
   add_executable(dream_logo_test ../../dream-panel/test-dream-logo.c)
   add_test(NAME dream-logo COMMAND dream_logo_test)
   add_executable(dream_panel_test test-panel.cpp)
