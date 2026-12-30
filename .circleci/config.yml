@@ -27,7 +27,7 @@ jobs:
           name: Configure AUv2 arm64 only
           command: |
             set -euo pipefail
-            cmake -S desktop/glassynth -B build -DJUCE_ROOT="$PWD/JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DDREAM_SYNTH_FORMATS=AU -DBUILD_TESTING=ON
+            cmake -S desktop/glassynth -B build -DJUCE_ROOT="$PWD/JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DDREAM_SYNTH_FORMATS="AU;VST3" -DBUILD_TESTING=ON
       - run:
           name: Build AU and complete test targets
           command: |
@@ -49,19 +49,24 @@ jobs:
             bash desktop/glassynth/ci/validate-au.sh build "$temp_dir"
             # Store the tested AU only after every validation step succeeds.
             mkdir -p dist
-            mv Dream-Synth-0.5.1-macOS-arm64-AU.zip dist/
-            test -s dist/Dream-Synth-0.5.1-macOS-arm64-AU.zip
+            mv Dream-Synth-0.6.0-macOS-arm64-AU.zip dist/
+            test -s dist/Dream-Synth-0.6.0-macOS-arm64-AU.zip
+            vst="build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3"
+            test -d "$vst"
+            codesign --force --deep --sign - "$vst"
+            test -x build/dream_vst3_smoke && build/dream_vst3_smoke "$vst"
+            ditto -c -k --keepParent "$vst" dist/Dream-Synth-0.6.0-macOS-arm64-VST3.zip
           no_output_timeout: 20m
       - store_artifacts:
           path: validation
           destination: validation
       - store_artifacts:
-          path: dist/Dream-Synth-0.5.1-macOS-arm64-AU.zip
-          destination: Dream-Synth-0.5.1-macOS-arm64-AU.zip
+          path: dist
+          destination: desktop
 workflows:
   au-alpha-arm64:
     jobs:
       - au-arm64:
           filters:
             branches:
-              only: alpha-0.5.1-retro-lcd
+              only: alpha-0.6.0-standalone

@@ -251,7 +251,7 @@ public:
         g.setColour(body);g.fillRoundedRectangle(8.f,8.f,904.f,728.f,12.f);
         g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,904.f,728.f,12.f,1.f);
         drawLogo(g,26,23,3);
-        write(g,"ALPHA 0.5.1",244,25,145,24,12.f,muted);
+        write(g,"ALPHA 0.6.0",244,25,145,24,12.f,muted);
         if(sasLogo) sasLogo->drawWithin(g,juce::Rectangle<float>((float)vintage::sasX(getWidth()),(float)vintage::sasTop,(float)vintage::sasWidth,(float)vintage::sasHeight),juce::RectanglePlacement::centred,.9f);
         g.setColour(edge);g.drawHorizontalLine(64,24,896);
         g.setColour(black);g.fillRoundedRectangle(173.f,79.f,574.f,264.f,10.f);

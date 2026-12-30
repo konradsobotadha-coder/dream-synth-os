@@ -36,8 +36,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $bundle = "build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3"
           if (!(Test-Path "$bundle/Contents/x86_64-win/Dream Synth.vst3" -PathType Leaf)) { throw "Missing VST3 binary" }
-          Compress-Archive -LiteralPath $bundle -DestinationPath Dream-Synth-0.5.1-Windows-x64.vst3.zip
-          Expand-Archive -LiteralPath Dream-Synth-0.5.1-Windows-x64.vst3.zip -DestinationPath package-test
+          Compress-Archive -LiteralPath $bundle -DestinationPath Dream-Synth-0.6.0-Windows-x64.vst3.zip
+          Expand-Archive -LiteralPath Dream-Synth-0.6.0-Windows-x64.vst3.zip -DestinationPath package-test
           New-Item -ItemType Directory -Force validation | Out-Null
           & build/Release/dream_vst3_smoke.exe "$PWD/package-test/Dream Synth.vst3" 2>&1 | Tee-Object validation/host-smoke.log
           if ($LASTEXITCODE -ne 0) { throw "Packaged VST3 host smoke failed: $LASTEXITCODE" }
@@ -63,17 +63,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Dream-Synth-0.5.1-validation-Windows-attempt-${{ github.run_attempt }}
+          name: Dream-Synth-0.6.0-validation-Windows-attempt-${{ github.run_attempt }}
           path: validation/
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Synth-0.5.1-VST3-Windows-x64-attempt-${{ github.run_attempt }}
-          path: Dream-Synth-0.5.1-Windows-x64.vst3.zip
+          name: Dream-Synth-0.6.0-VST3-Windows-x64-attempt-${{ github.run_attempt }}
+          path: Dream-Synth-0.6.0-Windows-x64.vst3.zip
           if-no-files-found: error
   macos-au:
     if: github.ref_name != 'alpha-0.5.1-retro-lcd'
-    name: macOS Apple Silicon AUv2
+    name: macOS Apple Silicon AUv2 + VST3
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -90,22 +90,30 @@ jobs:
           test "$(uname -m)" = arm64
           xcodebuild -version
           sw_vers
-          cmake -S desktop/glassynth -B build -DJUCE_ROOT="$GITHUB_WORKSPACE/JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DDREAM_SYNTH_FORMATS=AU -DBUILD_TESTING=ON
+          cmake -S desktop/glassynth -B build -DJUCE_ROOT="$GITHUB_WORKSPACE/JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DDREAM_SYNTH_FORMATS="AU;VST3" -DBUILD_TESTING=ON
       - name: Build AU and host tests
         run: cmake --build build --config Release --parallel 2
       - name: CTest (pre-install)
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error -E dream-au-smoke
       - name: Package and validate the installed AU
         shell: bash
-        run: bash desktop/glassynth/ci/validate-au.sh build "$RUNNER_TEMP"
+        run: |
+          bash desktop/glassynth/ci/validate-au.sh build "$RUNNER_TEMP"
+          bundle="build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3"
+          test -d "$bundle"
+          codesign --force --deep --sign - "$bundle"
+          build/Release/dream_vst3_smoke "$bundle" || build/dream_vst3_smoke "$bundle"
+          ditto -c -k --keepParent "$bundle" Dream-Synth-0.6.0-macOS-arm64-VST3.zip
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Dream-Synth-0.5.1-validation-macOS-attempt-${{ github.run_attempt }}
+          name: Dream-Synth-0.6.0-validation-macOS-attempt-${{ github.run_attempt }}
           path: validation/
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Synth-0.5.1-AU-macOS-arm64-attempt-${{ github.run_attempt }}
-          path: Dream-Synth-0.5.1-macOS-arm64-AU.zip
+          name: Dream-Synth-0.6.0-AU-macOS-arm64-attempt-${{ github.run_attempt }}
+          path: |
+            Dream-Synth-0.6.0-macOS-arm64-AU.zip
+            Dream-Synth-0.6.0-macOS-arm64-VST3.zip
           if-no-files-found: error

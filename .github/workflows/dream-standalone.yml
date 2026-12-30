@@ -1,0 +1,47 @@
+name: Dream Synth OS 0.6.0 standalone BlackBox
+on:
+  workflow_dispatch:
+  push:
+    branches: [alpha-0.6.0-standalone]
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: alexknip-volgastimme/compute-blackbox
+          ref: 23885f19286eef30035b66c9f0d6328b8d5dde8d
+          path: compute
+      - name: Apply standalone source and test panel
+        run: |
+          set -eu
+          for test in dream-panel/test-*.c; do cc -std=c11 -Wall -Wextra -Werror "$test" -o /tmp/dream-test; /tmp/dream-test; done
+          python3 dream-panel/apply-vintage.py compute
+          python3 dream-panel/standalone-brand.py compute
+          cp modules/pedal-effects/bowed-* modules/pedal-effects/glassynth* compute/modules/pedal-effects/
+          git -C compute add firmware modules
+          git -C compute -c user.name='Dream Synth build' -c user.email='build@example.invalid' commit -m 'Dream Synth OS standalone 0.6.0'
+      - name: Install pinned native toolchain
+        working-directory: compute
+        run: |
+          JIELI_DEST="$RUNNER_TEMP/jieli" sh tools/setup-toolchain.sh
+          echo "JIELI_TOOLCHAIN=$RUNNER_TEMP/jieli/toolchain" >> "$GITHUB_ENV"
+      - name: Build and verify both device profiles and integrated factory kit
+        working-directory: compute
+        run: |
+          sh tools/build.sh m12-pair
+          python3 tests/package.py build/m12-unified
+          python3 tests/package.py build/m12-modern
+          make -j2 $(printf 'build/modules/pedal-effects/bowed-%s.llfx ' pad harmonic chorus delay reverb freeze) build/modules/pedal-effects/glassynth.llfx
+          python3 ../dream-panel/stage-standalone.py .
+          cp ../dream-panel/test-standalone.mjs tests/dream-standalone.mjs
+          node tests/dream-standalone.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dream-Synth-OS-0.6.0-BlackBox-installer-EXPERIMENTAL
+          path: compute/web/
+          if-no-files-found: error
