@@ -77,6 +77,7 @@ if (new URLSearchParams(location.search).get("demo")==="1")
   <section class="device-bar" aria-label="Pedal connection">
     <select aria-label="Connection transport" id="transport"><option>USB</option><option>Bluetooth</option></select>
     <button class="go" id="connect" disabled>Connect</button><span class="pill" id="state" role="status">Waiting for USB</span><strong id="pedal-version"></strong>
+    <button id="dream-sync-enable" hidden type="button">Enable plugin sync</button><span id="dream-sync-status" role="status"></span>
 
   </section>
 

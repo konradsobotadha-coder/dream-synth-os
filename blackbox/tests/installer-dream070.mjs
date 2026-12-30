@@ -59,7 +59,7 @@ const header=await readFile(new URL("../firmware/core/version.h", root),"utf8");
 const candidate=header.match(/#define COMPUTE_VERSION "([^"]+)"/)[1];
 // The current release is the default, with an explicit rollback to 0.9.4.
 const rollback="0.9.4";
-assert.equal(defaultBuild,"0.9.6-dream.0.7.0");
+assert.equal(defaultBuild,"0.9.6-dream.0.7.1");
 assert.equal(defaultBuild,candidate);
 for (const modern of [false,true,null]) for (const previous of [0,1])
   await assert.rejects(loadBuild("0.9.5",modern,previous),/Withdrawn/);
@@ -223,7 +223,7 @@ assert.equal(elements.has("select-latest"), false);
 assert(!elements.has("version-options"));
 assert(!elements.has("firmware-version") && !elements.has("version-control"));
 assert.deepEqual(packages,[]);
-assert.equal(el("pkgver").textContent,"Dream Synth OS 0.7.0-alpha");
+assert.equal(el("pkgver").textContent,"Dream Synth OS 0.7.1-alpha");
 const sequenceBuild = "m12-sequence-editor-01";
 assert.equal((await loadBuild(sequenceBuild)).product,"BlackBox_972");
 assert.equal(el("basic-modules").disabled,true);
@@ -253,7 +253,7 @@ identity="COMPUTE|0.4.0-rc.1|Legacy|LIB4|1.4|feed1234beef";
 await el("connect").onclick();
 assert.equal(el("d-fw").textContent,"COMPUTE 0.4.0-rc.1");
 assert(!elements.has("firmware-details") && !elements.has("rollback-link"));
-assert.equal(el("pkgver").textContent,"Dream Synth OS 0.7.0-alpha");
+assert.equal(el("pkgver").textContent,"Dream Synth OS 0.7.1-alpha");
 assert.equal(el("clean-install").disabled,true);
 assert.equal(el("mode-label").hidden,true);
 // Direct stock install with USB loss after the transaction is bound.

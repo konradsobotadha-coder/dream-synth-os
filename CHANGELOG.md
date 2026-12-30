@@ -1,5 +1,17 @@
 # Change log
 
+## 0.7.2-alpha — desktop USB preset manager
+
+- Refresh/read/send saved presets through the same local USB editor and the established SysEx API. Explicit write confirmation, bank/session guards, deadline, package validation and read-back.
+- No firmware ABI or DSP changes; requires firmware 0.7.1 and matching modules. Local tests use real factory images and simulated USB; physical transfer and format-specific plugin builds require separate validation.
+
+## 0.7.1-alpha — experimental field stability update
+
+- Escalate an actual DMA fault once after a budget warning; classify overdue service as a fault-equivalent.
+- Avoid reopening an already running I2S epoch; close a parked driver before failed cold-recall rollback; bound deferred recovery at 250/500 ms.
+- Shared four hybrid engines: AC-coupled / low-pass wet DI inspired by auxdealer VG-8 analog InputFilter, reduced stereo state (1752 → 1168 B), no added block/lookahead. Module IDs and parameters remain unchanged; module versions increment to 2.
+- Keep 90% ceiling and 8/16 frame admission. Native builds, host tests, preset transfers and simulated stock installation pass. Physical preset continuity, 1.4 ms latency and maximum DSP load remain unverified.
+
 ## 0.7.0-alpha — experimental
 
 - New native Retro LCD firmware, enlarged Dream Synth OS splash, accurate SAS logo, centered loading text, no performance-mode scene grid.

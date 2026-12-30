@@ -49,8 +49,8 @@ jobs:
             bash desktop/glassynth/ci/validate-au.sh build "$temp_dir"
             # Store the tested AU only after every validation step succeeds.
             mkdir -p dist
-            mv Dream-Synth-0.7.0-macOS-arm64-AU.zip dist/
-            test -s dist/Dream-Synth-0.7.0-macOS-arm64-AU.zip
+            mv Dream-Synth-0.7.2-macOS-arm64-AU.zip dist/
+            test -s dist/Dream-Synth-0.7.2-macOS-arm64-AU.zip
           no_output_timeout: 20m
       - store_artifacts:
           path: validation
@@ -64,4 +64,4 @@ workflows:
       - au-arm64:
           filters:
             branches:
-              only: alpha-0.7.0
+              only: alpha-0.7.2

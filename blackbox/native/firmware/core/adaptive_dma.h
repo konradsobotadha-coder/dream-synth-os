@@ -786,9 +786,11 @@ void adaptive_strike(int fault,int attributable,unsigned timed,unsigned window)
             if (fault) observing->faults |= bit;
             else if (fixed_mode < 0) observing->budget |= bit;
         }
-        if (strikes==3 || adaptive_pending)
+        // 3 = budget burst already reported; 4 = real fault already reported.
+        // Escalate once even after the foreground consumed the budget warning.
+        if (strikes==3 || (fault && strikes==4) || adaptive_pending)
             adaptive_pending |= fault ? DMA_FAULT_PENDING : DMA_BUDGET_PENDING;
-        strikes = 3;
+        strikes=(fault || strikes>=5) ? 4 : 3;
     }
 }
 
@@ -860,7 +862,7 @@ static __attribute__((noinline)) void adaptive_observe(unsigned ticks, int paire
     // Short-circuit an overdue IRQ before multiplying ticks. The window
     // is bounded by the hardware period, and all runtime limits are <= 100.
     if (fault || timed > window || timed * 100 > window * limit) {
-        adaptive_strike(fault,attributable,timed,window);
+        adaptive_strike(fault || timed>window,attributable,timed,window);
     } else if (strikes && ++clean_blocks >= 32) {
         strikes = clean_blocks = 0;
         adaptive_pending &= DMA_FAULT_PENDING;

@@ -1408,7 +1408,8 @@
       "packageBytes": 2992,
       "stateBytes": 264,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     },
     {
       "id": 1113018436,
@@ -1420,7 +1421,8 @@
       "packageBytes": 11508,
       "stateBytes": 1000,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     },
     {
       "id": 1113016403,
@@ -1432,7 +1434,8 @@
       "packageBytes": 8650,
       "stateBytes": 616,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     },
     {
       "id": 1113015898,
@@ -1444,7 +1447,8 @@
       "packageBytes": 1008,
       "stateBytes": 46132,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     },
     {
       "id": 1113015112,
@@ -1456,7 +1460,8 @@
       "packageBytes": 1924,
       "stateBytes": 4656,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     },
     {
       "id": 1113015372,
@@ -1468,7 +1473,8 @@
       "packageBytes": 1332,
       "stateBytes": 15660,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     },
     {
       "id": 1113018966,
@@ -1480,55 +1486,60 @@
       "packageBytes": 1446,
       "stateBytes": 15436,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     },
     {
       "id": 1146290177,
-      "version": 1,
+      "version": 2,
       "name": "VELVET REED",
       "category": "PIT",
       "file": "dream/velvet-reed.llfx",
-      "sha256": "90b656119819458904ee16832e34067d7516203a69844f344cfae52fdd5ede34",
-      "packageBytes": 10368,
-      "stateBytes": 1752,
+      "sha256": "b85eadaf7bd0360dbf26e2fc523d57c8052e2507ee500dd51bb7c319fbf2e637",
+      "packageBytes": 10460,
+      "stateBytes": 1168,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     },
     {
       "id": 1146290178,
-      "version": 1,
+      "version": 2,
       "name": "BROKEN GLASS",
       "category": "PIT",
       "file": "dream/broken-glass.llfx",
-      "sha256": "719e8341e771cb3b061138298b8bb7a5195512032cb7b25536a6340382964f7c",
-      "packageBytes": 10380,
-      "stateBytes": 1752,
+      "sha256": "e32338e16c30badee9bea693a3b19be1ef35ec3af8a8d8360afde645c48998b3",
+      "packageBytes": 10600,
+      "stateBytes": 1168,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     },
     {
       "id": 1146290179,
-      "version": 1,
+      "version": 2,
       "name": "DEEP RESONANCE",
       "category": "PIT",
       "file": "dream/deep-resonance.llfx",
-      "sha256": "ca5209c8d7f114055448bab7476b9c28d91840d4a5aaac72a5b2ead932e1c824",
-      "packageBytes": 13466,
-      "stateBytes": 1752,
+      "sha256": "f06e6586fd2141d5ce800f41c8dd3981403a2a7fe5fee9c7c7a2bf8db66f0300",
+      "packageBytes": 13720,
+      "stateBytes": 1168,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     },
     {
       "id": 1146290180,
-      "version": 1,
+      "version": 2,
       "name": "VINTAGE POLY",
       "category": "PIT",
       "file": "dream/vintage-poly.llfx",
-      "sha256": "11aa4272d2db186020637d6a74f3eddc6cace7b35f892c3b726aa34da4805563",
-      "packageBytes": 13432,
-      "stateBytes": 1752,
+      "sha256": "268162edfe21679da1b4b42ee5cd792b8ce56c0458adb3cb303e368f1d952311",
+      "packageBytes": 13544,
+      "stateBytes": 1168,
       "minFirmware": "0.9.6",
-      "origin": "COMPUTE"
+      "origin": "COMPUTE",
+      "splitStateBytes": 0
     }
   ]
 }

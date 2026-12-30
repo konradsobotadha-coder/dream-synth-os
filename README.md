@@ -1,8 +1,16 @@
-# Dream Synth OS — 0.7.0-alpha · Retro LCD
+# Dream Synth OS — 0.7.1-alpha · Retro LCD
 
 **Independent guitar-driven synthesizer firmware for M-VAVE BlackBox, with matching Windows VST3 and macOS Audio Unit plugins.** Developed as Dream Synth OS / Saturday Audio Solutions (SAS). Experimental alpha, not yet qualified for performance or production use.
 
 Dream Synth OS is installed directly on a compatible BlackBox from stock using its own USB installer. It is an independent firmware application built on the open-source COMPUTE foundation; installing COMPUTE first is not required. The guitar's direct input drives the DSP. There is no amp/cab simulation in the Dream signal chain and no MIDI note conversion.
+
+## Preset Manager — desktop 0.7.2 / firmware 0.7.1
+
+The Windows VST3 and macOS AU share a local, opt-in USB preset mailbox with the Dream editor. Start the updated local launcher, connect the pedal via USB in Chrome or Edge, and enable plugin sync. The plugin refreshes the selected bank, reads compatible saved DSP presets, or writes its captured sound after explicit confirmation. A verified read-back is required before reporting success. Device ID/session, bank revision, slot name, module bytes and request expiration are checked before write; no automatic recall or firmware upload is exposed. Updated hybrid LLFX v2 and the matching 0.7.1 factory modules are required for parity. The browser/editor must remain open and may need to stay visible to avoid background timer throttling. Sandboxed hosts may require the existing JSON import/export fallback. Native firmware binaries are unchanged.
+
+## Development progress — 0.7.1
+
+Field-test stability update for intermittent audio loss during preset recalls. DMA recovery is bounded and repeat-open protection is added. Four hybrid models share a smaller state and VG-8-inspired analog DI conditioning across native LLFX and VST3 (Windows) / AU (macOS). Existing presets and module IDs are retained. Both physical hardware timing and seamless switching still require bench verification.
 
 ## Development progress — 0.7.0
 

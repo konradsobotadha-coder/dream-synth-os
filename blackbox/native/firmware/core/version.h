@@ -2,6 +2,6 @@
 #pragma once
 #define COMPUTE_LLFX_ABI "1.6"
 #ifndef COMPUTE_VERSION
-#define COMPUTE_VERSION "0.9.6-dream.0.7.0"
+#define COMPUTE_VERSION "0.9.6-dream.0.7.1"
 #endif
-#define DREAM_VERSION "0.7.0-alpha"
+#define DREAM_VERSION "0.7.1-alpha"

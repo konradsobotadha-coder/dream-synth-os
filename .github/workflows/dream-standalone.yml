@@ -1,8 +1,8 @@
-name: Dream Synth OS 0.7.0 standalone BlackBox
+name: Dream Synth OS 0.7.1 standalone BlackBox
 on:
   workflow_dispatch:
   push:
-    branches: [alpha-0.7.0]
+    branches: [alpha-0.7.1, alpha-0.7.2]
     paths:
       - 'blackbox/**'
       - 'dream-panel/**'
@@ -26,6 +26,8 @@ jobs:
         run: |
           set -euo pipefail
           bash blackbox/prepare.sh compute
+          python3 blackbox/tests/test-audio-recovery.py compute
+          python3 blackbox/tests/test-dream-mailbox.py
           for test in dream-panel/test-*.c; do cc -std=c11 -O2 -Wall -Wextra -Werror -I compute/firmware/hardware "$test" -o /tmp/dream-test; /tmp/dream-test; done
           for name in tone envelope stress extended; do
             cc -std=c11 -O2 -Wall -Wextra -Werror "desktop/glassynth/test-bowed-$name.c" -lm -o /tmp/dream-test; /tmp/dream-test
@@ -56,17 +58,18 @@ jobs:
           python3 ../dream-panel/test-native-capacity.py .
           python3 ../blackbox/refresh-release.py .
           node tests/dream-standalone.mjs
+          node tests/test-dream-sync.mjs
           node tests/installer-dream070.mjs
       - name: Prepare offline installer directory
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist/Dream-Synth-OS-0.7.0-BlackBox-EXPERIMENTAL
-          cp -a blackbox/launcher/. dist/Dream-Synth-OS-0.7.0-BlackBox-EXPERIMENTAL/
-          cp -a compute/web dist/Dream-Synth-OS-0.7.0-BlackBox-EXPERIMENTAL/installer
-          (cd dist/Dream-Synth-OS-0.7.0-BlackBox-EXPERIMENTAL && find . -type f -print0 | sort -z | xargs -0 sha256sum > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
+          mkdir -p dist/Dream-Synth-OS-0.7.1-BlackBox-EXPERIMENTAL
+          cp -a blackbox/launcher/. dist/Dream-Synth-OS-0.7.1-BlackBox-EXPERIMENTAL/
+          cp -a compute/web dist/Dream-Synth-OS-0.7.1-BlackBox-EXPERIMENTAL/installer
+          (cd dist/Dream-Synth-OS-0.7.1-BlackBox-EXPERIMENTAL && find . -type f -print0 | sort -z | xargs -0 sha256sum > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Synth-OS-0.7.0-BlackBox-installer-EXPERIMENTAL
+          name: Dream-Synth-OS-0.7.1-BlackBox-installer-EXPERIMENTAL
           path: dist/
           if-no-files-found: error

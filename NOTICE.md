@@ -11,3 +11,6 @@ Artist/song names in experimental preset labels identify broad timbral reference
 
 ## 0.7.0-alpha experimental DSP
 - Dream Hybrid's converter bend is adapted from auxdealer's VG-8 project, GPLv3: https://github.com/1red-ryu/vg-8/blob/main/core/analog.h . Original code retains the GPL-3.0-only notice here; no Roland system files or factory patch data are included. The tone matching architecture is a reference; mono DI coefficients and the four model voicings are original work.
+
+## 0.7.1-alpha
+Wet-path AC coupling and low-pass conditioning are inspired by the public GPLv3 VG-8 analog InputFilter (https://github.com/1red-ryu/vg-8/blob/main/core/analog.h, blob ea125b9526e2fefc0a1984d04ab308e85bd85c9a). Original mono-DI single-pole approximation; no Roland system data, patch data or emulation imported.

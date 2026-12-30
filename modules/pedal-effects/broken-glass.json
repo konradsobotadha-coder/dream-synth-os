@@ -1,10 +1,10 @@
 {
   "id": "0x44530002",
-  "version": 1,
+  "version": 2,
   "name": "BROKEN GLASS",
   "category": "PIT",
   "abi_minor": 4,
-  "state_bytes": 1752,
+  "state_bytes": 1168,
   "latency_frames": 0,
   "sample_rate": 48000,
   "parameters": [

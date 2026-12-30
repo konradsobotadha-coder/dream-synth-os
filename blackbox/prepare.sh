@@ -9,7 +9,9 @@ test -z "$(git -C "$target" status --porcelain --untracked-files=no)"
 cp -a "$project/blackbox/native/." "$target/"
 cp -a "$project/modules/pedal-effects/." "$target/modules/pedal-effects/"
 cp -a "$project/blackbox/web/." "$target/web/"
+sed -i 's/^version=70$/version=71/' "$target/tools/build.sh"
 cp "$project/blackbox/tests/installer-dream070.mjs" "$target/tests/"
+cp "$project/blackbox/tests/test-dream-sync.mjs" "$target/tests/"
 cp "$project/dream-panel/test-standalone.mjs" "$target/tests/dream-standalone.mjs"
 git -C "$target" add firmware sdk third_party tools Makefile modules
-git -C "$target" -c user.name='Dream Synth build' -c user.email='build@example.invalid' commit -m 'Dream Synth OS 0.7.0-alpha native source'
+git -C "$target" -c user.name='Dream Synth build' -c user.email='build@example.invalid' commit -m 'Dream Synth OS 0.7.1-alpha native source'

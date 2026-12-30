@@ -13,3 +13,6 @@ Run the firmware workflow on this branch, or:
 5. The CI packages compute/web as installer/ with the provided launchers. Test both profiles on a recoverable pedal before live use.
 
 The native version of the previously distributed local package is 0.9.6-dream.0.7.0, firmware label 0.7.0-alpha, build 5125384b03b6. A later source rebuild has its own build identity and manifest, as expected.
+
+## 0.7.1-alpha test build
+The successor includes an additional modified native audio.h, four version-2 hybrid LLFX modules, 16 factory presets, and the same verified installer architecture. Upgrade from 0.7.0 preserves the user library; update the four LLFX manually using the editor. The build remains experimental pending physical recall tests.

@@ -19,6 +19,7 @@ static int bp_max(int i){if(i==BP_MODE)return BP_MODEL_COUNT-1;if(i==BP_BODY)ret
 #include <atomic>
 #include "PanelModel.h"
 #include "VintagePanel.h"
+#include "DreamSyncClient.h"
 #include "../../dream-panel/dream_logo.h"
 #include "BinaryData.h"
 
@@ -234,7 +235,19 @@ public:
             refreshRows();repaint();
         };
         for(auto* b:{&paraPush,&prev,&next,&importButton,&exportButton,&syncButton,&holdButton})addAndMakeVisible(*b);
-        syncButton.setTooltip("Export to the local BlackBox USB editor; no direct hardware write.");syncButton.onClick=[this]{choose(true);};
+        syncButton.setButtonText("SYNC USB");syncButton.setTooltip("Refresh BlackBox slots via the local Dream USB editor");syncButton.onClick=[this]{refreshDeviceSlots();};
+        for(auto* b:{&deviceRefresh,&deviceRead,&deviceSend})addAndMakeVisible(*b);
+        addAndMakeVisible(deviceSlots);addAndMakeVisible(deviceStatus);
+        deviceStatus.setColour(juce::Label::textColourId,muted);
+        deviceStatus.setJustificationType(juce::Justification::topLeft);
+        deviceStatus.setText("Start Dream USB editor. Connect BlackBox and enable plugin sync.",juce::dontSendNotification);
+        deviceSlots.setTextWhenNothingSelected("Select device slot");
+        deviceSlots.onChange=[this]{cancelConfirmation();updateSyncControls();};
+        presetName.onTextChange=[this]{cancelConfirmation();updateSyncControls();};
+        deviceRefresh.onClick=[this]{refreshDeviceSlots();};
+        deviceRead.onClick=[this]{requestDeviceRead();};
+        deviceSend.onClick=[this]{requestDeviceWrite();};
+        updateSyncControls();
         addAndMakeVisible(presetName);presetName.setTextToShowWhenEmpty("Preset name",muted);
         addAndMakeVisible(savedPresets);savedPresets.setTextWhenNothingSelected("Select saved preset");
         for(auto* b:{&saveLocal,&loadLocal,&newLocal})addAndMakeVisible(*b);
@@ -276,7 +289,7 @@ public:
         g.setColour(body);g.fillRoundedRectangle(8.f,8.f,1174.f,728.f,12.f);
         g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,1174.f,728.f,12.f,1.f);
         drawLogo(g,26,23,3);
-        write(g,"ALPHA 0.7.0",244,25,145,24,12.f,muted);
+        write(g,"ALPHA 0.7.2",244,25,145,24,12.f,muted);
         if(sasLogo) sasLogo->drawWithin(g,juce::Rectangle<float>((float)vintage::sasX(920),(float)vintage::sasTop,(float)vintage::sasWidth,(float)vintage::sasHeight),juce::RectanglePlacement::centred,.9f);
         g.setColour(edge);g.drawHorizontalLine(64,24,896);
         g.setColour(black);g.fillRoundedRectangle(173.f,79.f,574.f,264.f,10.f);
@@ -330,8 +343,9 @@ public:
         write(g,"FREEZE / HOLD",365,476+advancedCount*27,164,26,12.f,white,true);
         g.setColour(edge);g.drawVerticalLine(916,72,722);
         write(g,"PRESET LIBRARY",934,90,230,25,17.f,white,true);
-        write(g,"Saved locally / USB editor",934,120,230,24,12.f,muted);
-        write(g,"Export JSON to add to BlackBox",934,323,230,40,13.f,white);
+        write(g,"Local presets",934,120,230,24,12.f,muted);
+        write(g,"BLACKBOX / USB",934,333,230,27,17.f,white,true);
+        write(g,"Stop playing before transfers",934,666,230,20,12.f,muted);
     }
     void resized() override {
         master.setBounds(27,119,130,130);para.setBounds(763,119,130,130);
@@ -344,6 +358,7 @@ public:
         holdButton.setBounds(529,476+advancedCount*27,348,25);
         prev.setBounds(25,690,178,34);next.setBounds(717,690,178,34);status.setBounds(216,690,489,34);
         presetName.setBounds(934,155,230,32);savedPresets.setBounds(934,197,230,32);saveLocal.setBounds(934,240,112,34);loadLocal.setBounds(1052,240,112,34);newLocal.setBounds(934,282,230,32);
+        deviceSlots.setBounds(934,366,230,32);deviceRefresh.setBounds(934,406,230,32);deviceRead.setBounds(934,446,230,32);deviceSend.setBounds(934,486,230,36);deviceStatus.setBounds(934,529,230,133);
     }
 private:
     static constexpr int advancedCount=6;
@@ -441,6 +456,7 @@ private:
         }
     }
     void timerCallback() override {
+        if(++syncTick>=6){syncTick=0;if(auto reply=bridge.poll())finishDeviceRequest(*reply);}
         heldInput=vintage::decay(heldInput,processor.takeInputPeak());
         heldOutput=vintage::decay(heldOutput,processor.takeOutputPeak());
         if(!master.isMouseButtonDown())master.setValue(processor.parameter(GS_LEVEL).get(),juce::dontSendNotification);
@@ -451,6 +467,81 @@ private:
         for(int i=0;i<advancedCount;i++)if(!advancedSliders[i].isMouseButtonDown())advancedSliders[i].setValue(processor.parameter(advancedParams[i]).get(),juce::dontSendNotification);
         const bool hold=processor.parameter(BP_FREEZE_ON).get()!=0;
         holdButton.setToggleState(hold,juce::dontSendNotification);holdButton.setButtonText(hold?"ON / FROZEN":"OFF / LIVE");
+    }
+    void bridgeMessage(const juce::String& text){deviceStatus.setText(text,juce::dontSendNotification);}
+    void cancelConfirmation(){stagedWrite={};deviceSend.setButtonText("SEND TO DEVICE");}
+    bool haveDevice() const{return deviceSession.isNotEmpty()&&deviceNames.size()==40;}
+    bool slotReady() const{return haveDevice()&&deviceSlots.getSelectedId()>=1&&deviceSlots.getSelectedId()<=40;}
+    void updateSyncControls(){
+        const bool idle=!bridge.busy();
+        deviceRefresh.setEnabled(idle);syncButton.setEnabled(idle);deviceSlots.setEnabled(idle&&haveDevice());
+        deviceRead.setEnabled(idle&&slotReady()&&!deviceNames[deviceSlots.getSelectedId()-1].isVoid());
+        deviceSend.setEnabled(idle&&slotReady());
+    }
+    void invalidateDevice(){deviceSession.clear();deviceNames.clear();deviceSlots.clear(juce::dontSendNotification);cancelConfirmation();}
+    void queueDevice(juce::var request,const juce::String& op){
+        auto error=bridge.start(request);if(error.isNotEmpty()){invalidateDevice();bridgeMessage(error);updateSyncControls();return;}
+        bridgeOp=op;bridgeMessage("Waiting for USB editor...");updateSyncControls();
+    }
+    void refreshDeviceSlots(){
+        if(bridge.busy())return;
+        invalidateDevice();auto req=DreamSyncClient::object();DreamSyncClient::put(req,"op","list");queueDevice(req,"list");
+    }
+    juce::var slotRequest(const char* op){
+        auto req=DreamSyncClient::object();DreamSyncClient::put(req,"op",op);
+        DreamSyncClient::put(req,"session",deviceSession);DreamSyncClient::put(req,"bank",deviceBank);
+        const int slot=deviceSlots.getSelectedId()-1;DreamSyncClient::put(req,"slot",slot);
+        DreamSyncClient::put(req,"expectedName",deviceNames[slot]);return req;
+    }
+    void requestDeviceRead(){
+        if(bridge.busy()||!slotReady()||deviceNames[deviceSlots.getSelectedId()-1].isVoid())return;
+        cancelConfirmation();queueDevice(slotRequest("read"),"read");
+    }
+    void requestDeviceWrite(){
+        if(bridge.busy()||!slotReady())return;
+        if(stagedWrite.isObject()){
+            auto req=stagedWrite;cancelConfirmation();queueDevice(req,"write");return;
+        }
+        auto name=presetName.getText().trim();
+        if(name.isEmpty())name=juce::String(programNames[processor.getCurrentProgram()]).substring(0,16);
+        bool valid=name.isNotEmpty()&&name.getNumBytesAsUTF8()<=16;
+        for(auto p=name.toRawUTF8();*p;++p)if((unsigned char)*p<32||(unsigned char)*p>126)valid=false;
+        if(!valid){bridgeMessage("Use a preset name of 1–16 printable ASCII characters.");return;}
+        auto req=slotRequest("write");DreamSyncClient::put(req,"name",name);
+        DreamSyncClient::put(req,"preset",juce::JSON::parse(processor.exportJson()));DreamSyncClient::put(req,"confirm",true);
+        stagedWrite=req;deviceSend.setButtonText("CONFIRM SEND");
+        const auto old=deviceNames[deviceSlots.getSelectedId()-1];
+        bridgeMessage((old.isVoid()?juce::String("Save to empty slot"):juce::String("Overwrite ")+old.toString())+
+            " P"+juce::String(deviceSlots.getSelectedId()-1).paddedLeft('0',2)+" with "+name+"? Stop playing, then confirm. Snapshot captured.");
+    }
+    bool installDeviceList(const juce::var& value,int keep){
+        auto names=value.getProperty("names",{});auto* list=names.getArray();auto session=value.getProperty("session",{}).toString();
+        auto bank=value.getProperty("bank",{});auto n=(juce::int64)bank;
+        if(!list||list->size()!=40||session.isEmpty()||session.length()>100||(!bank.isInt()&&!bank.isInt64())||n<0||n>0xffffffffLL)return false;
+        for(auto item:*list)if(!item.isVoid()&&(!item.isString()||item.toString().length()>16))return false;
+        deviceSession=session;deviceBank=bank;deviceNames=*list;deviceSlots.clear(juce::dontSendNotification);
+        for(int i=0;i<40;i++)deviceSlots.addItem("P"+juce::String(i).paddedLeft('0',2)+"  "+(deviceNames[i].isVoid()?juce::String("EMPTY"):deviceNames[i].toString()),i+1);
+        if(keep>=1&&keep<=40)deviceSlots.setSelectedId(keep,juce::dontSendNotification);
+        return true;
+    }
+    void finishDeviceRequest(const juce::var& value){
+        cancelConfirmation();
+        if(!(bool)value.getProperty("ok",false)){
+            invalidateDevice();bridgeMessage(value.getProperty("error","USB request failed").toString());updateSyncControls();return;
+        }
+        if(bridgeOp=="list"){
+            if(!installDeviceList(value,0)){invalidateDevice();bridgeMessage("Invalid device directory");}
+            else bridgeMessage("Connected / "+value.getProperty("firmware",{}).toString()+" / Select slot");
+        }else if(bridgeOp=="read"){
+            if(processor.importJson(juce::JSON::toString(value.getProperty("preset",{})))){
+                presetName.setText(value.getProperty("name",{}).toString(),false);go(panel::Home);
+                bridgeMessage("Read to plugin. SAVE AS to keep a local copy.");
+            }else bridgeMessage("Unsupported preset; plugin settings unchanged.");
+        }else if(bridgeOp=="write"){
+            if((bool)value.getProperty("verified",false)&&installDeviceList(value,deviceSlots.getSelectedId()))bridgeMessage("Saved to BlackBox / read-back verified");
+            else {invalidateDevice();bridgeMessage("Write outcome unknown. Refresh before retry.");}
+        }
+        updateSyncControls();
     }
     juce::File presetFolder() const {return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Dream Synth OS").getChildFile("Presets");}
     void refreshLibrary(){savedPresets.clear(juce::dontSendNotification);savedFiles.clear();presetFolder().findChildFiles(savedFiles,juce::File::findFiles,false,"*.json");for(int i=0;i<savedFiles.size();i++)savedPresets.addItem(savedFiles[i].getFileNameWithoutExtension(),i+1);}
@@ -484,6 +575,10 @@ private:
     juce::TextButton paraPush{"LOAD"},prev{"< PREV"},next{"NEXT >"},importButton{"IMPORT"},exportButton{"EXPORT"},syncButton{"TO DEVICE"},holdButton{"OFF / LIVE"};
     juce::TextEditor presetName;juce::ComboBox savedPresets;juce::Array<juce::File> savedFiles;juce::TextButton saveLocal{"SAVE AS"},loadLocal{"LOAD"},newLocal{"NEW PRESET"};
     juce::Label status;std::unique_ptr<juce::FileChooser> chooser;
+    DreamSyncClient bridge;juce::String bridgeOp,deviceSession;juce::var deviceBank,stagedWrite;
+    juce::Array<juce::var> deviceNames;juce::ComboBox deviceSlots;
+    juce::TextButton deviceRefresh{"REFRESH DEVICE"},deviceRead{"READ TO PLUGIN"},deviceSend{"SEND TO DEVICE"};
+    juce::Label deviceStatus;int syncTick=0;
     int masterGesture=-1,paraGesture=-1;std::array<int,4> rowGesture{{-1,-1,-1,-1}};
     std::array<int,advancedCount> advancedGestures{{-1,-1,-1,-1,-1,-1}};
 };

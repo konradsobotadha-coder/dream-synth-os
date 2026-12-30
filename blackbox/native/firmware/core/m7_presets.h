@@ -971,7 +971,7 @@ static __attribute__((noinline,minsize)) unsigned llp_recall_cold(int slot,const
     recall_diagnostic.retry_status=rc;
 
     const char *reason=adaptive_warning ? adaptive_reason : "Preset rejected";
-    if (active_mode>=0) stop_audio(); // The attempted graph is still muted.
+    if (active_mode>=0 || parked_mode>=0) stop_audio(); // Close even a failed cursor transaction left parked.
     fm1_cpu1_wait();
     if (worker_busy()) { recall_diagnostic.recovery=5; return FX_MODE; }
     llp_displace(&retained);
@@ -1097,7 +1097,7 @@ static __attribute__((minsize)) unsigned llp_recall(int slot,LlpPreset *p,int ol
         }
     }
     if (rc) {
-        recall_diagnostic.recovery=store_resume_audio(old_mode) ? 1 : 5;
+        recall_diagnostic.recovery=store_resume_audio(old_mode) && active_mode>=0 ? 1 : 5;
         return recall_diagnostic.recovery==1 ? rc : FX_MODE;
     }
 recalled:
@@ -1149,7 +1149,7 @@ static unsigned llp_load_transaction(unsigned slot,int create_empty)
     if (!rc) rc=llp_cache(slot);
     if (rc) {
         llp_note_failure(slot,1,rc,NULL,0);
-        recall_diagnostic.recovery=store_resume_audio(old_mode) ? 1 : 5;
+        recall_diagnostic.recovery=store_resume_audio(old_mode) && active_mode>=0 ? 1 : 5;
         return recall_diagnostic.recovery==1 ? rc : FX_MODE;
     }
     LlpPreset preset;

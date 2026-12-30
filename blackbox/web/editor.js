@@ -401,8 +401,8 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
   };
   const sendImpulse=(link,bytes,destinationSlot)=>sendLibraryFile(link,opts=>uploadImpulse(link,bytes,{...opts,destinationSlot}));
   const dreamUSB=()=>selectedDevice?.transport==="USB" && !selectedDevice.demo &&
-    ["0.9.6-dream.0.6.0","0.9.6-dream.0.6.1","0.9.6-dream.0.6.2","0.9.6-dream.0.7.0"].includes(selectedDevice.firmwareInfo?.version) && selectedDevice.firmwareInfo?.abi==="1.6";
-  async function dreamContext(link) {
+    ["0.9.6-dream.0.6.0","0.9.6-dream.0.6.1","0.9.6-dream.0.6.2","0.9.6-dream.0.7.0","0.9.6-dream.0.7.1"].includes(selectedDevice.firmwareInfo?.version) && selectedDevice.firmwareInfo?.abi==="1.6";
+  async function dreamContext(link,strict=false) {
     if(!dreamUSB()) throw Error("Dream JSON requires Dream Synth OS over USB.");
     const {loadBuild,defaultVersion}=await import("./catalog.js");
     const version=selectedDevice.firmwareInfo.version;
@@ -410,15 +410,47 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
     if(!factoryKit) throw Error("Verified Dream factory kit missing.");
     const installed=await installedEffects(link);
     const images=new Map(factoryKit.images);
-    if(version==="0.9.6-dream.0.7.0"){
-      const old=(await loadBuild("0.9.6-dream.0.6.2",false)).factoryKit.images;
+    if(!strict && (version==="0.9.6-dream.0.7.0"||version==="0.9.6-dream.0.7.1")){
+      for(const legacy of (version==="0.9.6-dream.0.7.1"?["0.9.6-dream.0.7.0","0.9.6-dream.0.6.2"]:["0.9.6-dream.0.6.2"])){
+      const old=(await loadBuild(legacy,false)).factoryKit.images;
       for(const [id,b] of old){
         const ver=new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(16,true);
         if(installed.some(e=>e.id===id&&e.version===ver&&!e.damaged&&!e.incompatible))images.set(id,b);
       }
+      }
     }
     return {images,installed};
   }
+  // The local launcher is a mailbox only. All hardware operations share the
+  // same editor lock, authenticated module checks and bank revisions.
+  import("./dream-sync.js").then(({attachDreamSync,syncRequest})=>{
+    attachDreamSync($("dream-sync-enable"),$("dream-sync-status"),
+      ()=>!!(dreamUSB() && state && !locked && !working && !pollBusy && !gesture && !dragSlot),
+      async(request,session)=>{
+        const device=selectedDevice,epoch=selectionEpoch;
+        if(device.firmwareInfo.version!=="0.9.6-dream.0.7.1")throw Error("Plugin sync requires Dream Synth OS 0.7.1 and matching modules.");
+        let result,error;
+        const task=transact(async link=>{
+          const guard=()=>{if(device!==selectedDevice||epoch!==selectionEpoch)throw Error("Device changed. Refresh first.");};
+          const snapshot=async()=>{guard();const live=await readState(link,null);const list=await editorNames(link,live.rev);guard();return {bank:live.bank,names:list};};
+          try {
+            result=await syncRequest(request,{
+              session:session+":"+epoch,firmware:device.firmwareInfo.version,snapshot,
+              context:()=>dreamContext(link,true),resource:e=>resourceReader(link,e),
+              read:(slot,bank)=>{guard();return readPreset(link,slot+1,bank);},
+              validate:b=>{guard();return validatePreset(link,b);},
+              write:(slot,bank,b)=>{guard();return writePreset(link,slot+1,bank,b);}
+            });
+            return "Plugin preset request completed.";
+          }catch(e){error=e;throw e;}
+        });
+        if(!task)throw Error("Device busy. Refresh and retry.");
+        await task;
+        if(error)throw error;
+        if(!result)throw Error("USB connection changed; transfer outcome unknown. Refresh.");
+        return result;
+      });
+  }).catch(()=>{});
   function controls() {
     const wireless=selectedDevice?.transport==="Bluetooth";
     const libraryWritable=canWriteLibrary(selectedDevice);
