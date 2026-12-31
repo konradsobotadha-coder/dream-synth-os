@@ -56,6 +56,9 @@ jobs:
           path: validation
           destination: validation
       - store_artifacts:
+          path: candidate
+          destination: build-only-not-host-validated
+      - store_artifacts:
           path: dist
           destination: desktop
 workflows:

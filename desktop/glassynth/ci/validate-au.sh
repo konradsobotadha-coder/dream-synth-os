@@ -9,7 +9,16 @@ bundle="$build_dir/Glassynth_artefacts/Release/AU/Dream Synth.component"
 archive="Dream-Synth-0.9.0-beta.1-macOS-arm64-AU.zip"
 component_dir="$HOME/Library/Audio/Plug-Ins/Components"
 installed="$component_dir/Dream Synth.component"
-mkdir -p validation "$temp_dir/pluginval" "$component_dir"
+# CircleCI runners are disposable and may not expose the login user's GUI
+# registrar. Install in the standard system AU directory there. Local runs
+# and other runners retain the user-only installation.
+system_install=0
+if [[ "${CIRCLECI:-}" == true ]] && sudo -n true; then
+    component_dir=/Library/Audio/Plug-Ins/Components
+    installed="$component_dir/Dream Synth.component"
+    system_install=1
+fi
+mkdir -p validation "$temp_dir/pluginval"
 test "$(uname -m)" = arm64
 test -d "$bundle"
 plist="$bundle/Contents/Info.plist"
@@ -26,7 +35,12 @@ if [[ -e "$installed" ]]; then
     echo "Remove or back up the existing Dream Synth.component before validation." >&2
     exit 1
 fi
-ditto -x -k "$archive" "$component_dir"
+# Keep a clearly separated signed build-only candidate as a diagnostic
+# artifact even if a headless OS cannot register the AU. Never move it to
+# the validated release path unless all required validators succeed.
+mkdir -p candidate
+cp "$archive" candidate/Dream-Synth-0.9.0-beta.1-macOS-arm64-AU-BUILD-ONLY.zip
+if [[ "$system_install" == 1 ]]; then sudo -n mkdir -p "$component_dir"; sudo -n ditto -x -k "$archive" "$component_dir"; else mkdir -p "$component_dir"; ditto -x -k "$archive" "$component_dir"; fi
 codesign --verify --deep --strict "$installed"
 test "$(lipo -archs "$installed/Contents/MacOS/$exe")" = arm64
 # Bound native validators so a stalled AudioComponentRegistrar cannot burn
@@ -51,29 +65,25 @@ except subprocess.TimeoutExpired:
 sys.exit(code if code>=0 else 128-code)
 PYCODE
 }
-# A user-domain AU can be installed after the registrar has already cached
-# the Components directory. Refresh only the current CI user's registrar,
-# then require the exact component to be listed before running auval.
-touch "$component_dir"
-killall -TERM AudioComponentRegistrar 2>/dev/null || true
-registered=0
-for attempt in $(seq 1 12); do
-    echo "Waiting for CoreAudio registration ($attempt/12)"
-    if bounded 20 auval -a > validation/au-registration.log 2>&1 &&
-        grep -Eq '(^|[[:space:]])aufx[[:space:]]+GsYn[[:space:]]+Glss([[:space:]]|$)' validation/au-registration.log; then
-        registered=1
-        break
+# Direct identity-specific validation avoids unrelated system AUs.
+# Freshly installed components can take a short time to register.
+echo "Installed arm64 AU at $installed; validating specific component."
+validated=0
+for attempt in 1 2 3; do
+    echo "auval attempt $attempt"
+    if bounded 60 auval -v aufx GsYn Glss 2>&1 | tee "validation/auval-attempt-$attempt.log"; then
+        if grep -q 'AU VALIDATION SUCCEEDED' "validation/auval-attempt-$attempt.log"; then
+            cp "validation/auval-attempt-$attempt.log" validation/auval.log
+            validated=1
+            break
+        fi
     fi
-    sleep 2
+    sleep 3
 done
-cat validation/au-registration.log
-if [[ "$registered" != 1 ]]; then
-    echo "Expected AU identity aufx/GsYn/Glss was not registered; refusing to publish." >&2
+if [[ "$validated" != 1 ]]; then
+    echo "AU validation did not pass; only the separately labelled build-only candidate is retained." >&2
     exit 1
 fi
-echo "Installed arm64 AU at $installed; validating specific component."
-bounded 180 auval -v aufx GsYn Glss 2>&1 | tee validation/auval.log
-grep -q 'AU VALIDATION SUCCEEDED' validation/auval.log
 echo "CoreAudio validation passed; loading AU through JUCE host."
 bounded 180 ctest --test-dir "$build_dir" -C Release --output-on-failure --no-tests=error -R '^dream-au-smoke$' 2>&1 | tee validation/host-smoke.log
 curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip" -o "$temp_dir/pluginval.zip"
