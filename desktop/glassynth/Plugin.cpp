@@ -226,6 +226,7 @@ public:
         }
         setupDial(master,"MASTER — LEVEL");setupDial(para,"PARA — select or edit");
         master.setRange(0,100,1);
+        master.setValue(processor.parameter(GS_LEVEL).get(),juce::dontSendNotification);
         master.onDragStart=[this]{beginGesture(masterGesture,GS_LEVEL);};
         master.onDragEnd=[this]{finishGesture(masterGesture);};
         master.onValueChange=[this]{editParam(GS_LEVEL,(int)master.getValue(),masterGesture);};
@@ -246,7 +247,7 @@ public:
         midiIn.setTextWhenNothingSelected("USB MIDI IN");midiOut.setTextWhenNothingSelected("USB MIDI OUT");
         midiIn.onChange=[this]{bridge.disconnect();invalidateDevice();updateSyncControls();};midiOut.onChange=[this]{bridge.disconnect();invalidateDevice();updateSyncControls();};refreshPorts();
         deviceStatus.setColour(juce::Label::textColourId,muted);
-        deviceStatus.setJustificationType(juce::Justification::topLeft);
+        deviceStatus.setJustificationType(juce::Justification::centred);
         deviceStatus.setText("Connect BlackBox via USB. Select MIDI IN / OUT, then refresh.",juce::dontSendNotification);
         deviceSlots.setTextWhenNothingSelected("Select device slot");
         deviceSlots.onChange=[this]{cancelConfirmation();updateSyncControls();};
@@ -257,6 +258,9 @@ public:
         updateSyncControls();
         addAndMakeVisible(presetName);presetName.setTextToShowWhenEmpty("Preset name",muted);
         addAndMakeVisible(savedPresets);savedPresets.setTextWhenNothingSelected("Select saved preset");
+        presetName.setJustification(juce::Justification::centred);
+        for(auto* box:{&savedPresets,&midiIn,&midiOut,&bankBox,&deviceSlots})
+            box->setJustificationType(juce::Justification::centred);
         for(auto* b:{&saveLocal,&loadLocal,&newLocal})addAndMakeVisible(*b);
         saveLocal.onClick=[this]{saveNamed();};loadLocal.onClick=[this]{loadNamed();};
         newLocal.onClick=[this]{presetName.clear();presetName.grabKeyboardFocus();status.setText("Edit current sound, then Save as",juce::dontSendNotification);};refreshLibrary();
@@ -285,7 +289,7 @@ public:
         next.onClick=[this]{load(processor.getCurrentProgram()+1);};
         importButton.onClick=[this]{choose(false);};exportButton.onClick=[this]{choose(true);};
         status.setColour(juce::Label::textColourId,muted);status.setJustificationType(juce::Justification::centredLeft);
-        status.setText("DSP LIVE / 6 MODELS / EXPERIMENTAL",juce::dontSendNotification);addAndMakeVisible(status);
+        status.setText("DSP LIVE / 6 MODELS / BETA",juce::dontSendNotification);addAndMakeVisible(status);
         setSize(1190,744);go(panel::Home);refreshAdvanced();startTimerHz(30);
     }
     ~GlassEditor() override {
@@ -296,7 +300,7 @@ public:
         g.setColour(body);g.fillRoundedRectangle(8.f,8.f,1174.f,728.f,12.f);
         g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,1174.f,728.f,12.f,1.f);
         drawLogo(g,26,23,3);
-        write(g,"ALPHA 0.7.2",244,25,145,24,12.f,muted);
+        write(g,"0.9.0-BETA.1",244,25,145,24,12.f,muted);
         if(sasLogo) sasLogo->drawWithin(g,juce::Rectangle<float>((float)vintage::sasX(920),(float)vintage::sasTop,(float)vintage::sasWidth,(float)vintage::sasHeight),juce::RectanglePlacement::centred,.9f);
         g.setColour(edge);g.drawHorizontalLine(64,24,896);
         g.setColour(black);g.fillRoundedRectangle(173.f,79.f,574.f,264.f,10.f);
@@ -349,10 +353,10 @@ public:
         for(int i=0;i<advancedCount;i++)write(g,advancedLabels[i],365,476+i*27,164,26,12.f,white,true);
         write(g,"FREEZE / HOLD",365,476+advancedCount*27,164,26,12.f,white,true);
         g.setColour(edge);g.drawVerticalLine(916,72,722);
-        write(g,"PRESET LIBRARY",934,90,230,25,17.f,white,true);
-        write(g,"Local presets",934,120,230,24,12.f,muted);
-        write(g,"BLACKBOX / USB",934,333,230,27,17.f,white,true);
-        write(g,"Stop playing before transfers",934,666,230,20,12.f,muted);
+        write(g,"PRESET LIBRARY",934,90,230,25,17.f,white,true,juce::Justification::centred);
+        write(g,"Local presets",934,120,230,24,12.f,muted,false,juce::Justification::centred);
+        write(g,"BLACKBOX / USB",934,333,230,27,17.f,white,true,juce::Justification::centred);
+        write(g,"Stop playing before transfers",934,666,230,20,12.f,muted,false,juce::Justification::centred);
     }
     void resized() override {
         master.setBounds(27,119,130,130);para.setBounds(763,119,130,130);
@@ -459,6 +463,7 @@ private:
                 // physical display of the normalized 0..100 dial position.
                 rowSliders[i].setTextBoxIsEditable(false);
                 rowSliders[i].setValue(processor.value(param),juce::dontSendNotification);
+                rowSliders[i].updateText();
             }
         }
     }
@@ -471,7 +476,10 @@ private:
         refreshRows();refreshAdvanced();repaint();
     }
     void refreshAdvanced(){
-        for(int i=0;i<advancedCount;i++)if(!advancedSliders[i].isMouseButtonDown())advancedSliders[i].setValue(processor.parameter(advancedParams[i]).get(),juce::dontSendNotification);
+        for(int i=0;i<advancedCount;i++)if(!advancedSliders[i].isMouseButtonDown()){
+            advancedSliders[i].setValue(processor.parameter(advancedParams[i]).get(),juce::dontSendNotification);
+            advancedSliders[i].updateText();
+        }
         const bool hold=processor.parameter(BP_FREEZE_ON).get()!=0;
         holdButton.setToggleState(hold,juce::dontSendNotification);holdButton.setButtonText(hold?"ON / FROZEN":"OFF / LIVE");
     }

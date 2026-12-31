@@ -2,6 +2,7 @@
 
 ## 0.9.0-beta.1 — feature freeze / controlled beta candidate
 
+- Desktop UI polish: centered library/USB labels, correct beta branding, initial MASTER position and formatted synthesis/model readouts. No DSP, preset schema, USB protocol or firmware changes.
 - One sound engine and 33 shared controls: six models and ten native modules, thirteen matched Dream presets; legacy chains retained only in existing libraries/recovery.
 - Shared VINTAGE chorus v5: low-rate drift and bounded wet-only tape character; unchanged direct path.
 - Direct USB bank selection (no discard of dirty sound), Dream bank backup and verified restore into a new bank; explicit confirmations.
