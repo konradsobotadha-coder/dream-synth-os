@@ -1,0 +1,224 @@
+{
+  "id": "0x42574853",
+  "version": 5,
+  "name": "HARMONIC SYNTH",
+  "category": "PIT",
+  "abi_minor": 4,
+  "state_bytes": 616,
+  "latency_frames": 0,
+  "sample_rate": 48000,
+  "parameters": [
+    {
+      "name": "MIX",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 100
+    },
+    {
+      "name": "TEXTURE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 95
+    },
+    {
+      "name": "OVERTONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 96
+    },
+    {
+      "name": "TONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 81
+    },
+    {
+      "name": "SWEEP",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 73
+    },
+    {
+      "name": "ATTACK",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 39
+    },
+    {
+      "name": "RELEASE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 65
+    },
+    {
+      "name": "LEVEL",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 58
+    },
+    {
+      "name": "RESONANCE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 73
+    },
+    {
+      "name": "SENSITIVITY",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "VELVET",
+      "min": 0,
+      "max": 100,
+      "default": 35,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "BALANCE",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "LEGATO",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "SUSTAIN",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "LOW FOCUS",
+      "min": 0,
+      "max": 100,
+      "default": 0,
+      "step": 1,
+      "bits": 7
+    },
+    {
+      "name": "BODY",
+      "min": 0,
+      "max": 4,
+      "default": 0,
+      "step": 1,
+      "bits": 3,
+      "choices": [
+        "OFF",
+        "STRINGS",
+        "GLASS",
+        "REED",
+        "VELVET"
+      ]
+    },
+    {
+      "name": "SHAPE",
+      "min": 0,
+      "max": 63,
+      "default": 0,
+      "step": 1,
+      "bits": 6
+    }
+  ],
+  "micro_presets": [
+    {
+      "name": "CANDY LEAD",
+      "values": [
+        100,
+        95,
+        96,
+        81,
+        73,
+        39,
+        65,
+        58,
+        73,
+        50,
+        35,
+        50,
+        1,
+        50,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "HARMONIC SYNTH",
+      "values": [
+        100,
+        80,
+        30,
+        50,
+        45,
+        18,
+        47,
+        65,
+        41,
+        50,
+        20,
+        50,
+        1,
+        50,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "REED SYNTH",
+      "values": [
+        100,
+        83,
+        42,
+        58,
+        42,
+        45,
+        65,
+        58,
+        61,
+        55,
+        46,
+        36,
+        1,
+        58,
+        65,
+        3,
+        44
+      ]
+    }
+  ],
+  "no_jump_tables": true
+}

@@ -1,0 +1,11 @@
+body 1 center 310 Hz gain 3.49 dB
+body 2 center 1850 Hz gain 3.52 dB
+body 3 center 1350 Hz gain 3.49 dB
+body 4 center 180 Hz gain 3.54 dB
+mode 0 low H2/H1: 16.7 -> 5.6 dB
+mode 1 low H2/H1: 12.7 -> -20.6 dB
+freeze 44100 Hz sustained energy 0.00993, max sample step 0.00159
+freeze 48000 Hz sustained energy 0.00993, max sample step 0.00146
+freeze 96000 Hz sustained energy 0.00992, max sample step 0.00073
+freeze 192000 Hz sustained energy 0.00992, max sample step 0.00037
+PASS distinct body models, Bass VI focus, freeze bypass/silence/hold/release, vintage chorus

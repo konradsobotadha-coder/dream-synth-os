@@ -1,0 +1,180 @@
+{
+  "id": "0x44530002",
+  "version": 2,
+  "name": "BROKEN GLASS",
+  "category": "PIT",
+  "abi_minor": 4,
+  "state_bytes": 1168,
+  "latency_frames": 0,
+  "sample_rate": 48000,
+  "parameters": [
+    {
+      "name": "MIX",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 100
+    },
+    {
+      "name": "TEXTURE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 82
+    },
+    {
+      "name": "OVERTONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 73
+    },
+    {
+      "name": "TONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 71
+    },
+    {
+      "name": "SWEEP",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 55
+    },
+    {
+      "name": "ATTACK",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 18
+    },
+    {
+      "name": "RELEASE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 57
+    },
+    {
+      "name": "LEVEL",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 65
+    },
+    {
+      "name": "RESONANCE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 56
+    },
+    {
+      "name": "SENSITIVITY",
+      "min": 0,
+      "max": 100,
+      "default": 55,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "VELVET",
+      "min": 0,
+      "max": 100,
+      "default": 25,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "BALANCE",
+      "min": 0,
+      "max": 100,
+      "default": 58,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "LEGATO",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "SUSTAIN",
+      "min": 0,
+      "max": 100,
+      "default": 55,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "LOW FOCUS",
+      "min": 0,
+      "max": 100,
+      "default": 26,
+      "step": 1,
+      "bits": 7
+    },
+    {
+      "name": "BODY",
+      "min": 0,
+      "max": 4,
+      "default": 2,
+      "step": 1,
+      "bits": 3,
+      "choices": [
+        "OFF",
+        "STRINGS",
+        "GLASS",
+        "REED",
+        "VELVET"
+      ]
+    },
+    {
+      "name": "SHAPE",
+      "min": 0,
+      "max": 63,
+      "default": 43,
+      "step": 1,
+      "bits": 6
+    }
+  ],
+  "micro_presets": [
+    {
+      "name": "BROKEN GLASS",
+      "values": [
+        100,
+        82,
+        73,
+        71,
+        55,
+        18,
+        57,
+        65,
+        56,
+        55,
+        25,
+        58,
+        1,
+        55,
+        26,
+        2,
+        43
+      ]
+    }
+  ],
+  "no_jump_tables": true
+}

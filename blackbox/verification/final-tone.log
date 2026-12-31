@@ -1,0 +1,11 @@
+preset 0: second harmonic relative to fundamental 12.4 dB; peak 0.075
+preset 1: second harmonic relative to fundamental 1.8 dB; peak 0.054
+preset 2: second harmonic relative to fundamental 0.8 dB; peak 0.283
+preset 3: second harmonic relative to fundamental -12.8 dB; peak 0.184
+preset 4: second harmonic relative to fundamental 22.9 dB; peak 0.055
+preset 5: second harmonic relative to fundamental 7.7 dB; peak 0.069
+preset 6: second harmonic relative to fundamental 8.7 dB; peak 0.073
+preset 7: second harmonic relative to fundamental -7.7 dB; peak 0.164
+preset 8: second harmonic relative to fundamental 0.3 dB; peak 0.061
+reverb: 3–4 sec after input stop relative to first sec -34.5 dB
+PASS distinct synthesis harmonics, nine presets, extended tail.

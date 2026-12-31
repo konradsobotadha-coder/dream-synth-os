@@ -1,0 +1,128 @@
+{
+  "id": "0x42575256",
+  "version": 4,
+  "name": "BOW REVERB",
+  "category": "REV",
+  "abi_minor": 4,
+  "state_bytes": 15436,
+  "latency_frames": 0,
+  "sample_rate": 48000,
+  "parameters": [
+    {
+      "name": "ON",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "MIX",
+      "min": 0,
+      "max": 100,
+      "default": 43,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "DECAY",
+      "min": 0,
+      "max": 100,
+      "default": 95,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "DAMP",
+      "min": 0,
+      "max": 100,
+      "default": 48,
+      "step": 1,
+      "bits": 8
+    }
+  ],
+  "no_jump_tables": true,
+  "micro_presets": [
+    {
+      "name": "DP LEAD",
+      "values": [
+        1,
+        43,
+        95,
+        48
+      ]
+    },
+    {
+      "name": "DP RHYTHM",
+      "values": [
+        1,
+        25,
+        83,
+        60
+      ]
+    },
+    {
+      "name": "CANDY LEAD",
+      "values": [
+        1,
+        36,
+        92,
+        42
+      ]
+    },
+    {
+      "name": "HARMONIC SYNTH",
+      "values": [
+        1,
+        27,
+        88,
+        49
+      ]
+    },
+    {
+      "name": "BOWED SWELL PAD",
+      "values": [
+        0,
+        43,
+        95,
+        48
+      ]
+    },
+    {
+      "name": "BODY STRINGS",
+      "values": [
+        1,
+        35,
+        90,
+        52
+      ]
+    },
+    {
+      "name": "GLASS STRINGS",
+      "values": [
+        1,
+        35,
+        92,
+        42
+      ]
+    },
+    {
+      "name": "REED SYNTH",
+      "values": [
+        1,
+        23,
+        75,
+        63
+      ]
+    },
+    {
+      "name": "VELVET PAD",
+      "values": [
+        1,
+        45,
+        96,
+        63
+      ]
+    }
+  ]
+}

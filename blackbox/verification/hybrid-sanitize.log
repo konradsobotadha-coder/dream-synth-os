@@ -1,0 +1,17 @@
+PASS mode 0 rate 44100 energy 3988.6346 tail 168.7778
+PASS mode 0 rate 48000 energy 4310.7948 tail 178.2050
+PASS mode 0 rate 96000 energy 8654.6828 tail 358.6716
+PASS mode 0 rate 192000 energy 17405.1768 tail 789.1262
+PASS mode 1 rate 44100 energy 2796.7684 tail 114.7469
+PASS mode 1 rate 48000 energy 3028.8838 tail 121.4078
+PASS mode 1 rate 96000 energy 6062.8016 tail 243.9691
+PASS mode 1 rate 192000 energy 12180.4298 tail 535.7988
+PASS mode 2 rate 44100 energy 995.2913 tail 8.2786
+PASS mode 2 rate 48000 energy 1079.3184 tail 8.9423
+PASS mode 2 rate 96000 energy 2070.2591 tail 17.8337
+PASS mode 2 rate 192000 energy 4073.7217 tail 37.8261
+PASS mode 3 rate 44100 energy 917.0467 tail 8.3817
+PASS mode 3 rate 48000 energy 995.6210 tail 9.0719
+PASS mode 3 rate 96000 energy 1913.9197 tail 18.0114
+PASS mode 3 rate 192000 energy 3762.7676 tail 38.2038
+PASS four distinct models, silence, automation, bounds, dry unity, deterministic stereo state.

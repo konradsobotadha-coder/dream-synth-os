@@ -1,0 +1,290 @@
+{
+  "id": "0x42575044",
+  "version": 6,
+  "name": "BOWED PAD",
+  "category": "PIT",
+  "abi_minor": 4,
+  "state_bytes": 1000,
+  "latency_frames": 0,
+  "sample_rate": 48000,
+  "parameters": [
+    {
+      "name": "MIX",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 100
+    },
+    {
+      "name": "TEXTURE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 84
+    },
+    {
+      "name": "OVERTONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 78
+    },
+    {
+      "name": "TONE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 42
+    },
+    {
+      "name": "SWEEP",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 44
+    },
+    {
+      "name": "ATTACK",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 73
+    },
+    {
+      "name": "RELEASE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 82
+    },
+    {
+      "name": "LEVEL",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 72
+    },
+    {
+      "name": "RESONANCE",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "bits": 8,
+      "default": 63
+    },
+    {
+      "name": "SENSITIVITY",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "VELVET",
+      "min": 0,
+      "max": 100,
+      "default": 70,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "BALANCE",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "LEGATO",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "SUSTAIN",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "LOW FOCUS",
+      "min": 0,
+      "max": 100,
+      "default": 0,
+      "step": 1,
+      "bits": 7
+    },
+    {
+      "name": "BODY",
+      "min": 0,
+      "max": 4,
+      "default": 0,
+      "step": 1,
+      "bits": 3,
+      "choices": [
+        "OFF",
+        "STRINGS",
+        "GLASS",
+        "REED",
+        "VELVET"
+      ]
+    },
+    {
+      "name": "SHAPE",
+      "min": 0,
+      "max": 63,
+      "default": 0,
+      "step": 1,
+      "bits": 6
+    }
+  ],
+  "micro_presets": [
+    {
+      "name": "DP LEAD",
+      "values": [
+        100,
+        84,
+        78,
+        42,
+        44,
+        73,
+        82,
+        72,
+        63,
+        50,
+        70,
+        50,
+        1,
+        50,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "DP RHYTHM",
+      "values": [
+        100,
+        48,
+        30,
+        28,
+        24,
+        21,
+        52,
+        84,
+        34,
+        54,
+        30,
+        50,
+        1,
+        50,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "BOWED SWELL PAD",
+      "values": [
+        100,
+        73,
+        65,
+        38,
+        32,
+        93,
+        95,
+        81,
+        54,
+        70,
+        95,
+        55,
+        1,
+        65,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "BODY STRINGS",
+      "values": [
+        100,
+        78,
+        62,
+        47,
+        38,
+        86,
+        88,
+        78,
+        50,
+        62,
+        86,
+        49,
+        1,
+        65,
+        68,
+        1,
+        35
+      ]
+    },
+    {
+      "name": "GLASS STRINGS",
+      "values": [
+        100,
+        68,
+        76,
+        72,
+        48,
+        68,
+        84,
+        66,
+        55,
+        57,
+        70,
+        62,
+        1,
+        58,
+        60,
+        2,
+        18
+      ]
+    },
+    {
+      "name": "VELVET PAD",
+      "values": [
+        100,
+        58,
+        46,
+        31,
+        26,
+        94,
+        96,
+        81,
+        35,
+        70,
+        95,
+        45,
+        1,
+        70,
+        76,
+        4,
+        50
+      ]
+    }
+  ],
+  "no_jump_tables": true
+}

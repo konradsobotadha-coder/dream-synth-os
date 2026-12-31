@@ -1,0 +1,70 @@
+version: 2.1
+jobs:
+  au-arm64:
+    macos:
+      xcode: "26.4.1"
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Verify native Apple Silicon and toolchain
+          command: |
+            set -euo pipefail
+            test "$(uname -m)" = arm64
+            sw_vers
+            xcodebuild -version
+            if ! command -v cmake >/dev/null 2>&1; then
+              brew install cmake
+            fi
+            cmake --version
+      - run:
+          name: Fetch pinned JUCE
+          command: |
+            set -euo pipefail
+            git clone --depth 1 --branch 8.0.18-security https://github.com/juce-framework/JUCE.git JUCE
+            git -C JUCE rev-parse HEAD
+      - run:
+          name: Configure AUv2 arm64 only
+          command: |
+            set -euo pipefail
+            cmake -S desktop/glassynth -B build -DJUCE_ROOT="$PWD/JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DDREAM_SYNTH_FORMATS=AU -DBUILD_TESTING=ON
+      - run:
+          name: Build AU and complete test targets
+          command: |
+            set -euo pipefail
+            mkdir -p validation
+            cmake --build build --config Release --parallel 3 2>&1 | tee validation/build.log
+          no_output_timeout: 20m
+      - run:
+          name: CTest desktop UI and DSP regressions
+          command: |
+            set -euo pipefail
+            ctest --test-dir build -C Release --output-on-failure --no-tests=error -E '^dream-au-smoke$' 2>&1 | tee validation/ctest.log
+            python3 desktop/glassynth/test-bowed-bridge.py 2>&1 | tee validation/preset-bridge.log
+      - run:
+          name: Validate installed arm64 AU with auval, JUCE host and pluginval 5
+          command: |
+            set -euo pipefail
+            temp_dir="$(mktemp -d)"
+            bash desktop/glassynth/ci/validate-au.sh build "$temp_dir"
+            # Store the tested AU only after every validation step succeeds.
+            mkdir -p dist
+            mv Dream-Synth-0.9.0-beta.1-macOS-arm64-AU.zip dist/
+            test -s dist/Dream-Synth-0.9.0-beta.1-macOS-arm64-AU.zip
+          no_output_timeout: 20m
+      - store_artifacts:
+          path: validation
+          destination: validation
+      - store_artifacts:
+          path: candidate
+          destination: build-only-not-host-validated
+      - store_artifacts:
+          path: dist
+          destination: desktop
+workflows:
+  au-beta-arm64:
+    jobs:
+      - au-arm64:
+          filters:
+            branches:
+              only: beta-0.9.0

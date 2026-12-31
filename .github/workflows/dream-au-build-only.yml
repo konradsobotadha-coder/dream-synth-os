@@ -1,0 +1,47 @@
+name: Dream Synth Alpha AU arm64 - build only (unvalidated)
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [alpha-0.7.1, alpha-0.7.2]
+    paths:
+      - '.github/workflows/dream-au-build-only.yml'
+permissions:
+  contents: read
+jobs:
+  au-cross-build:
+    name: AU arm64 build-only on Intel macOS
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 8.0.18-security
+          path: JUCE
+      - name: Configure Apple Silicon target (no tests)
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -m
+          xcodebuild -version
+          cmake -S desktop/glassynth -B build -DJUCE_ROOT="$GITHUB_WORKSPACE/JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DDREAM_SYNTH_FORMATS=AU -DBUILD_TESTING=OFF
+      - name: Compile only the AU bundle
+        run: cmake --build build --config Release --target Glassynth_AU --parallel 2
+      - name: Package arm64 AU (not host-tested)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="build/Glassynth_artefacts/Release/AU/Dream Synth.component"
+          test -d "$bundle"
+          exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$bundle/Contents/Info.plist")
+          test "$(lipo -archs "$bundle/Contents/MacOS/$exe")" = arm64
+          codesign --force --deep --sign - "$bundle"
+          codesign --verify --deep --strict "$bundle"
+          ditto -c -k --keepParent "$bundle" Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
+          test -s Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dream-Synth-0.5.0-AU-macOS-arm64-UNVALIDATED-attempt-${{ github.run_attempt }}
+          path: Dream-Synth-0.5.0-macOS-arm64-AU-UNVALIDATED.zip
+          if-no-files-found: error

@@ -1,0 +1,29 @@
+{
+  "id": "0x4257465A",
+  "version": 1,
+  "name": "BOW FREEZE",
+  "category": "SFX",
+  "abi_minor": 4,
+  "state_bytes": 46132,
+  "latency_frames": 0,
+  "sample_rate": 48000,
+  "parameters": [
+    {
+      "name": "HOLD",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "MIX",
+      "min": 0,
+      "max": 100,
+      "default": 100,
+      "step": 1,
+      "bits": 8
+    }
+  ],
+  "no_jump_tables": true
+}

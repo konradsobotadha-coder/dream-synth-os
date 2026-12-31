@@ -1,0 +1,89 @@
+name: Dream Synth OS 0.9.0-beta.1 standalone BlackBox
+on:
+  workflow_dispatch:
+  push:
+    branches: [beta-0.9.0]
+    paths:
+      - 'blackbox/**'
+      - 'dream-panel/**'
+      - 'modules/pedal-effects/**'
+      - '.github/workflows/dream-standalone.yml'
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: alexknip-volgastimme/compute-blackbox
+          ref: 23885f19286eef30035b66c9f0d6328b8d5dde8d
+          path: compute
+      - name: Apply exact native source, run host DSP and panel checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash blackbox/prepare.sh compute
+          python3 blackbox/tests/test-audio-recovery.py compute
+          for test in dream-panel/test-*.c; do cc -std=c11 -O2 -Wall -Wextra -Werror -I compute/firmware/hardware "$test" -o /tmp/dream-test; /tmp/dream-test; done
+          for name in tone envelope stress extended; do
+            cc -std=c11 -O2 -Wall -Wextra -Werror "desktop/glassynth/test-bowed-$name.c" -lm -o /tmp/dream-test; /tmp/dream-test
+          done
+          cc -std=c11 -O2 -Wall -Wextra -Werror desktop/glassynth/test-dream-hybrid.c -lm -o /tmp/dream-test
+          /tmp/dream-test
+          python3 desktop/glassynth/test-bowed-bridge.py
+          for pair in velvet-reed:reed broken-glass:glass deep-resonance:deep vintage-poly:poly; do
+            mod="${pair%:*}"; symbol="${pair#*:}"
+            cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process="$symbol" -c "modules/pedal-effects/$mod.c" -o "/tmp/$symbol.o"
+          done
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx dream-panel/hybrid-native-check.c /tmp/{reed,glass,deep,poly}.o -lm -o /tmp/dream-native
+          /tmp/dream-native
+          for name in pad harmonic chorus delay reverb freeze; do
+            cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process="${name}_process" -c "modules/pedal-effects/bowed-$name.c" -o "/tmp/$name.o"
+          done
+          for pair in velvet-reed:reed broken-glass:glass deep-resonance:deep vintage-poly:poly; do
+            mod="${pair%:*}"; symbol="${pair#*:}"
+            cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process="${symbol}_process" -c "modules/pedal-effects/$mod.c" -o "/tmp/$symbol.o"
+          done
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx dream-panel/full-chain-check.c /tmp/{pad,harmonic,chorus,delay,reverb,freeze,reed,glass,deep,poly}.o -lm -o /tmp/dream-full-chain
+          /tmp/dream-full-chain
+      - name: Install hash-pinned JieLi native toolchain
+        working-directory: compute
+        run: |
+          JIELI_DEST="$RUNNER_TEMP/jieli" sh tools/setup-toolchain.sh
+          echo "JIELI_TOOLCHAIN=$RUNNER_TEMP/jieli/toolchain" >> "$GITHUB_ENV"
+      - name: Build native pair and authenticated factory library
+        working-directory: compute
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh tools/build.sh m12-pair
+          python3 tests/package.py build/m12-unified
+          python3 tests/package.py build/m12-modern
+          make -j2 $(printf 'build/modules/pedal-effects/bowed-%s.llfx ' pad harmonic chorus delay reverb freeze) $(printf 'build/modules/pedal-effects/%s.llfx ' velvet-reed broken-glass deep-resonance vintage-poly)
+          python3 ../dream-panel/test-native-capacity.py .
+          # A beta plugin embeds the exact checked-in LLFX bytes. Reject a
+          # non-reproducible module build instead of shipping two sound engines.
+          for name in bowed-pad bowed-harmonic bowed-freeze bowed-chorus bowed-delay bowed-reverb velvet-reed broken-glass deep-resonance vintage-poly; do
+            cmp "build/modules/pedal-effects/$name.llfx" "../blackbox/web/modules/dream/$name.llfx"
+          done
+          python3 ../blackbox/refresh-release.py .
+          node tests/dream-standalone.mjs
+          node tests/test-dream-sync.mjs
+          node tests/installer-dream070.mjs
+      - name: Prepare offline installer directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/Dream-Synth-OS-0.9.0-beta.1-BlackBox
+          cp -a blackbox/launcher/. dist/Dream-Synth-OS-0.9.0-beta.1-BlackBox/
+          cp BETA-TESTING.md dist/Dream-Synth-OS-0.9.0-beta.1-BlackBox/
+          cp -a compute/web dist/Dream-Synth-OS-0.9.0-beta.1-BlackBox/installer
+          (cd dist/Dream-Synth-OS-0.9.0-beta.1-BlackBox && find . -type f -print0 | sort -z | xargs -0 sha256sum > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dream-Synth-OS-0.9.0-beta.1-BlackBox-installer
+          path: dist/
+          if-no-files-found: error

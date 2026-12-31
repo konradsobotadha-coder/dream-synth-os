@@ -1,0 +1,61 @@
+name: Dream Synth Vintage BlackBox candidate
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [alpha-0.7.1, alpha-0.7.2]
+    paths:
+      - 'dream-panel/**'
+      - '.github/workflows/dream-vintage-blackbox.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: alexknip-volgastimme/compute-blackbox
+          ref: 23885f19286eef30035b66c9f0d6328b8d5dde8d
+          path: compute
+      - name: Meter tests and exact source overlay
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror dream-panel/test-vintage-meter.c -o /tmp/test-meter
+          /tmp/test-meter
+          cc -std=c11 -Wall -Wextra -Werror dream-panel/test-dream-logo.c -o /tmp/test-logo
+          /tmp/test-logo
+          cc -std=c11 -Wall -Wextra -Werror dream-panel/test-dream-boot.c -o /tmp/test-boot
+          /tmp/test-boot
+          cc -std=c11 -Wall -Wextra -Werror dream-panel/test-freeze-gesture.c -o /tmp/test-freeze-gesture
+          /tmp/test-freeze-gesture
+          cc -std=c11 -Wall -Wextra -Werror dream-panel/test-tuner-gesture.c -o /tmp/test-tuner-gesture
+          /tmp/test-tuner-gesture
+          python3 dream-panel/apply-vintage.py compute
+          cd compute
+          git diff --check
+          git -c user.name="Dream Synth build" -c user.email="build@example.invalid" add firmware
+          git -c user.name="Dream Synth build" -c user.email="build@example.invalid" commit -m "Dream Synth Vintage LCD candidate"
+      - name: Toolchain
+        working-directory: compute
+        run: |
+          JIELI_DEST="$RUNNER_TEMP/jieli" sh tools/setup-toolchain.sh
+          echo "JIELI_TOOLCHAIN=$RUNNER_TEMP/jieli/toolchain" >> "$GITHUB_ENV"
+      - name: Link both board profiles and verify package structure
+        working-directory: compute
+        run: |
+          sh tools/build.sh m12-pair
+          python3 tests/package.py build/m12-unified
+          python3 tests/package.py build/m12-modern
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dream-Vintage-BlackBox-0.5.1-engineering-only
+          # Never publish flashable images until hardware and stock migration are validated.
+          path: |
+            dream-panel/
+            compute/build/m12-unified/compute.map
+            compute/build/m12-unified/app-sections.txt
+            compute/build/m12-unified/manifest.json
+            compute/build/m12-modern/app-sections.txt
+            compute/build/m12-modern/manifest.json
+          if-no-files-found: error

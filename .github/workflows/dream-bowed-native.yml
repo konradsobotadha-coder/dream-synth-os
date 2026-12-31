@@ -1,0 +1,65 @@
+name: Dream Synth BOWED native LLFX
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [alpha-0.7.1, alpha-0.7.2]
+    paths:
+      - 'modules/pedal-effects/bowed-*'
+      - 'desktop/glassynth/test-bowed*'
+      - '.github/workflows/dream-bowed-native.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: alexknip-volgastimme/compute-blackbox
+          ref: 23885f19286eef30035b66c9f0d6328b8d5dde8d
+          path: compute
+      - run: |
+          cp modules/pedal-effects/bowed-* compute/modules/pedal-effects/
+          cp modules/pedal-effects/glassynth-core.h compute/modules/pedal-effects/
+          mkdir -p compute/desktop/glassynth
+          cp desktop/glassynth/test-bowed.c desktop/glassynth/test-bowed-tone.c desktop/glassynth/test-bowed-envelope.c desktop/glassynth/test-bowed-stress.c desktop/glassynth/test-bowed-extended.c compute/desktop/glassynth/
+          cd compute
+          for mod in pad chorus reverb harmonic delay freeze; do
+            cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process=${mod}_process -c modules/pedal-effects/bowed-$mod.c -o /tmp/bowed-$mod.o
+          done
+          cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx desktop/glassynth/test-bowed.c /tmp/bowed-{pad,chorus,reverb,harmonic,delay}.o -lm -o /tmp/test-bowed
+          /tmp/test-bowed
+          cc -std=c11 -O2 -Wall -Wextra -Werror desktop/glassynth/test-bowed-tone.c -lm -o /tmp/test-bowed-tone
+          /tmp/test-bowed-tone
+          cc -std=c11 -O2 -Wall -Wextra -Werror desktop/glassynth/test-bowed-envelope.c -lm -o /tmp/test-bowed-envelope
+          /tmp/test-bowed-envelope
+          cc -std=c11 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer desktop/glassynth/test-bowed-stress.c -lm -o /tmp/test-bowed-stress
+          ASAN_OPTIONS=detect_leaks=0 /tmp/test-bowed-stress
+          cc -std=c11 -O2 -Wall -Wextra -Werror desktop/glassynth/test-bowed-extended.c -lm -o /tmp/test-bowed-extended
+          /tmp/test-bowed-extended
+      - run: python3 desktop/glassynth/test-bowed-bridge.py
+      - run: JIELI_DEST="$RUNNER_TEMP/jieli" sh tools/setup-toolchain.sh
+        working-directory: compute
+      - run: echo "JIELI_TOOLCHAIN=$RUNNER_TEMP/jieli/toolchain" >> "$GITHUB_ENV"
+      - name: Inspect native compiler objects before packaging
+        working-directory: compute
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dream-native-diagnostics
+          for mod in pad harmonic chorus delay reverb freeze; do
+            obj="/tmp/dream-native-diagnostics/bowed-$mod.o"
+            "$JIELI_TOOLCHAIN/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -Os -ffreestanding -fno-builtin -Wall -Werror -fno-jump-tables -I sdk/llfx -DLLFX_DYNAMIC_LATENCY=0 -DLLFX_SAMPLE_RATE=48000 -c "modules/pedal-effects/bowed-$mod.c" -o "$obj"
+            echo "=== $mod sections and relocations ==="
+            readelf -SWr "$obj"
+            readelf -sW "$obj"
+          done
+      - run: make build/modules/pedal-effects/bowed-pad.llfx build/modules/pedal-effects/bowed-chorus.llfx build/modules/pedal-effects/bowed-reverb.llfx build/modules/pedal-effects/bowed-harmonic.llfx build/modules/pedal-effects/bowed-delay.llfx build/modules/pedal-effects/bowed-freeze.llfx
+        working-directory: compute
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dream-Bowed-LLFX-alpha-0.5.0
+          path: compute/build/modules/pedal-effects/bowed-*.llfx
+          if-no-files-found: error

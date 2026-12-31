@@ -1,0 +1,27 @@
+attack envelope at 100ms: quick 1.0000, slow 0.0029
+quiet input sensitivity: low 0.0000 high 0.6661
+release envelope 500ms after silence: short 0.0188, long 0.9059
+legato/retrigger count 0/1
+gap legato/retrigger count 0/1
+balance odd/even endpoint H2/H1 -147.6 / 14.2 dB
+delay repeat energy 9.78658 (pre-repeat 0)
+slow attack preset 0 legato 0 first 100ms/steady -53.9 dB, retriggers 0, peak delta 0.0004
+slow attack preset 0 legato 1 first 100ms/steady -53.9 dB, retriggers 0, peak delta 0.0004
+slow attack preset 1 legato 0 first 100ms/steady -52.4 dB, retriggers 0, peak delta 0.0001
+slow attack preset 1 legato 1 first 100ms/steady -52.4 dB, retriggers 0, peak delta 0.0001
+slow attack preset 2 legato 0 first 100ms/steady -56.8 dB, retriggers 0, peak delta 0.0059
+slow attack preset 2 legato 1 first 100ms/steady -56.8 dB, retriggers 0, peak delta 0.0059
+slow attack preset 3 legato 0 first 100ms/steady -56.1 dB, retriggers 0, peak delta 0.0022
+slow attack preset 3 legato 1 first 100ms/steady -56.1 dB, retriggers 0, peak delta 0.0022
+slow attack preset 4 legato 0 first 100ms/steady -52.9 dB, retriggers 0, peak delta 0.0004
+slow attack preset 4 legato 1 first 100ms/steady -52.9 dB, retriggers 0, peak delta 0.0004
+slow attack preset 5 legato 0 first 100ms/steady -52.2 dB, retriggers 0, peak delta 0.0001
+slow attack preset 5 legato 1 first 100ms/steady -52.2 dB, retriggers 0, peak delta 0.0001
+slow attack preset 6 legato 0 first 100ms/steady -52.5 dB, retriggers 0, peak delta 0.0002
+slow attack preset 6 legato 1 first 100ms/steady -52.5 dB, retriggers 0, peak delta 0.0002
+slow attack preset 7 legato 0 first 100ms/steady -55.6 dB, retriggers 0, peak delta 0.0011
+slow attack preset 7 legato 1 first 100ms/steady -55.6 dB, retriggers 0, peak delta 0.0011
+slow attack preset 8 legato 0 first 100ms/steady -51.5 dB, retriggers 0, peak delta 0.0001
+slow attack preset 8 legato 1 first 100ms/steady -51.5 dB, retriggers 0, peak delta 0.0001
+delay 9kHz vs 440Hz return: -36.9 dB
+PASS attack, release ranges, sensitivity, velvet, legato, even/odd balance, delay and swell factory preset

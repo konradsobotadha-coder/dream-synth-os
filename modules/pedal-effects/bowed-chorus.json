@@ -1,0 +1,145 @@
+{
+  "id": "0x42574348",
+  "version": 5,
+  "name": "BOW CHORUS",
+  "category": "MOD",
+  "abi_minor": 4,
+  "state_bytes": 4660,
+  "latency_frames": 0,
+  "sample_rate": 48000,
+  "parameters": [
+    {
+      "name": "ON",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "MIX",
+      "min": 0,
+      "max": 100,
+      "default": 62,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "RATE",
+      "min": 0,
+      "max": 100,
+      "default": 27,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "DEPTH",
+      "min": 0,
+      "max": 100,
+      "default": 73,
+      "step": 1,
+      "bits": 8
+    },
+    {
+      "name": "VINTAGE",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "step": 1,
+      "bits": 8
+    }
+  ],
+  "no_jump_tables": true,
+  "micro_presets": [
+    {
+      "name": "DP LEAD",
+      "values": [
+        1,
+        62,
+        27,
+        73,
+        0
+      ]
+    },
+    {
+      "name": "DP RHYTHM",
+      "values": [
+        1,
+        44,
+        38,
+        53,
+        0
+      ]
+    },
+    {
+      "name": "CANDY LEAD",
+      "values": [
+        1,
+        58,
+        56,
+        65,
+        0
+      ]
+    },
+    {
+      "name": "HARMONIC SYNTH",
+      "values": [
+        1,
+        49,
+        35,
+        60,
+        0
+      ]
+    },
+    {
+      "name": "BOWED SWELL PAD",
+      "values": [
+        0,
+        55,
+        26,
+        70,
+        0
+      ]
+    },
+    {
+      "name": "BODY STRINGS",
+      "values": [
+        1,
+        62,
+        27,
+        73,
+        1
+      ]
+    },
+    {
+      "name": "GLASS STRINGS",
+      "values": [
+        1,
+        65,
+        30,
+        66,
+        1
+      ]
+    },
+    {
+      "name": "REED SYNTH",
+      "values": [
+        1,
+        39,
+        39,
+        55,
+        1
+      ]
+    },
+    {
+      "name": "VELVET PAD",
+      "values": [
+        1,
+        56,
+        22,
+        72,
+        1
+      ]
+    }
+  ]
+}

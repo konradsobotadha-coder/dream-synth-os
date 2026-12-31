@@ -1,0 +1,38 @@
+{
+  "version": "0.9.6-dream.0.9.0-beta.1",
+  "label": "COMPUTE 0.9.6-dream.0.9.0-beta.1",
+  "product": "COMPUTE",
+  "build": "50b61b6f5779",
+  "llfxAbi": "1.6",
+  "packages": [
+    {
+      "model": "BlackBox",
+      "file": "Dream-Synth-OS-0.9.0-beta.1-Legacy-BlackBox.fwsc",
+      "size": 353284,
+      "sha256": "00a306bd80c063b98f38d97192f1b811ac0f31d0e0bdba76abb9b495936f0059",
+      "firmware": "COMPUTE",
+      "layout": "LIB6",
+      "loader": "UFS7",
+      "appStart": 16384,
+      "profile": "Legacy",
+      "protocolId": "BlackBox_976"
+    },
+    {
+      "model": "BlackBox",
+      "file": "Dream-Synth-OS-0.9.0-beta.1-Modern-BlackBox.fwsc",
+      "size": 353283,
+      "sha256": "fd78cd4f4bbb4d6ffe75ffeb6f2eb8421a828a07f09ad4a657adbd06f9b86a36",
+      "firmware": "COMPUTE",
+      "layout": "LIB6",
+      "loader": "UFS8",
+      "appStart": 24576,
+      "profile": "Modern",
+      "protocolId": "BlackBox_977"
+    }
+  ],
+  "dreamFactory": {
+    "file": "factory.json",
+    "sha256": "202b76e11039a21c0a21893daf82912bcba4efea3aead313f0e875c352bd892c"
+  },
+  "displayLabel": "Dream Synth OS 0.9.0-beta.1"
+}

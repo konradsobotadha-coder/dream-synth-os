@@ -1,6 +1,6 @@
 # Contributing to Dream Synth OS
 
-Welcome! The goal is a playable guitar-driven synthesizer with a common audio core on VST3 and BlackBox. The project is experimental.
+Welcome! The goal is a playable guitar-driven synthesizer with a common audio core on Windows VST3, macOS AU and BlackBox. The project is experimental.
 
 ## Getting started
 
@@ -21,7 +21,7 @@ c++ -std=c++17 -Wall -Wextra -Werror desktop/glassynth/test-panel.cpp -o dream-p
 ./dream-panel-test
 ```
 
-GitHub Actions additionally builds Windows x64 and macOS Universal VST3. A green build does not prove DAW or physical hardware compatibility.
+GitHub Actions additionally builds Windows x64 VST3 and macOS Apple Silicon AU. A green build does not prove DAW or physical hardware compatibility.
 
 ## DSP and compatibility
 

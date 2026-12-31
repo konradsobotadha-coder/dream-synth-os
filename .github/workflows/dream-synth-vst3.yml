@@ -1,28 +1,28 @@
-name: Dream Synth VST3 alpha
+name: Dream Synth Beta - AU macOS and VST3 Windows
 on:
   workflow_dispatch:
   push:
+    branches-ignore:
+      - 'alpha-0.5.0-au-circleci'
     paths:
       - 'desktop/glassynth/**'
+      - 'blackbox/web/modules/dream/**'
+      - 'dream-panel/dream_logo.h'
       - 'modules/pedal-effects/glassynth-core.h'
+      - 'modules/pedal-effects/bowed-*'
+      - 'modules/pedal-effects/dream-hybrid.h'
+      - 'modules/pedal-effects/velvet-reed.*'
+      - 'modules/pedal-effects/broken-glass.*'
+      - 'modules/pedal-effects/deep-resonance.*'
+      - 'modules/pedal-effects/vintage-poly.*'
       - '.github/workflows/dream-synth-vst3.yml'
 permissions:
   contents: read
 jobs:
-  host-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 desktop/glassynth/generate.py --check
-      - run: cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx desktop/glassynth/test.c modules/pedal-effects/glassynth.c -lm -o dream-test && ./dream-test
-  vst3:
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  windows-vst3:
+    name: Windows x64 VST3
+    runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -30,30 +30,89 @@ jobs:
           repository: juce-framework/JUCE
           ref: 8.0.18-security
           path: JUCE
-      - if: runner.os == 'macOS'
-        run: cmake -S desktop/glassynth -B build -DJUCE_ROOT="${{ github.workspace }}/JUCE" -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
-      - if: runner.os == 'Windows'
-        run: cmake -S desktop/glassynth -B build -DJUCE_ROOT="${{ github.workspace }}/JUCE" -A x64
-      - run: cmake --build build --config Release --parallel 2
-      - run: ctest --test-dir build -C Release --output-on-failure
-      - if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          bundle="build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3"
-          test -f "$bundle/Contents/MacOS/Dream Synth"
-          lipo -verify_arch arm64 x86_64 "$bundle/Contents/MacOS/Dream Synth"
-          codesign --force --deep --sign - "$bundle"
-          codesign --verify --deep --strict "$bundle"
-          ditto -c -k --keepParent "$bundle" Dream-Synth-macOS-universal.vst3.zip
-      - if: runner.os == 'Windows'
+      - name: Configure VST3
+        run: cmake -S desktop/glassynth -B build -DJUCE_ROOT="${{ github.workspace }}/JUCE" -A x64 -DDREAM_SYNTH_FORMATS=VST3 -DBUILD_TESTING=ON
+      - name: Build VST3 and host tests
+        run: cmake --build build --config Release --parallel 2
+      - name: CTest
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+      - name: Package and load actual VST3
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $bundle = "build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3"
           if (!(Test-Path "$bundle/Contents/x86_64-win/Dream Synth.vst3" -PathType Leaf)) { throw "Missing VST3 binary" }
-          Compress-Archive -LiteralPath $bundle -DestinationPath Dream-Synth-Windows-x64.vst3.zip
+          Compress-Archive -LiteralPath $bundle -DestinationPath Dream-Synth-0.9.0-beta.1-Windows-x64.vst3.zip
+          Expand-Archive -LiteralPath Dream-Synth-0.9.0-beta.1-Windows-x64.vst3.zip -DestinationPath package-test
+          New-Item -ItemType Directory -Force validation | Out-Null
+          & build/Release/dream_vst3_smoke.exe "$PWD/package-test/Dream Synth.vst3" 2>&1 | Tee-Object validation/host-smoke.log
+          if ($LASTEXITCODE -ne 0) { throw "Packaged VST3 host smoke failed: $LASTEXITCODE" }
+      - name: Pluginval 1.0.4 strictness 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = "$env:RUNNER_TEMP/pluginval"
+          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip" -OutFile "$env:RUNNER_TEMP/pluginval.zip"
+          Expand-Archive "$env:RUNNER_TEMP/pluginval.zip" -DestinationPath $dest
+          $exe = Get-ChildItem $dest -Recurse -Filter pluginval.exe | Select-Object -First 1
+          if (!$exe) { throw "pluginval executable not found" }
+          # pluginval is a Windows GUI executable: wait for actual exit, not a stale LASTEXITCODE.
+          $plugin = (Resolve-Path -LiteralPath "package-test/Dream Synth.vst3").Path
+          $logs = (Resolve-Path -LiteralPath "validation").Path
+          $arguments = '--validate-in-process --strictness-level 5 --output-dir "' + $logs + '" "' + $plugin + '"'
+          $process = Start-Process -FilePath $exe.FullName -ArgumentList $arguments -Wait -PassThru -RedirectStandardOutput "$logs/pluginval-stdout.log" -RedirectStandardError "$logs/pluginval-stderr.log"
+          Get-Content "$logs/pluginval-stdout.log"
+          Get-Content "$logs/pluginval-stderr.log"
+          if ($process.ExitCode -ne 0) { throw "Pluginval failure: $($process.ExitCode)" }
+          $reports = @(Get-ChildItem $logs -File -Recurse | Where-Object { $_.Extension -in @('.txt','.log') })
+          if (-not (Select-String -Path $reports.FullName -Pattern '^\s*SUCCESS\s*$' -Quiet)) { throw "Pluginval report has no success marker" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Dream-Synth-0.9.0-beta.1-validation-Windows-attempt-${{ github.run_attempt }}
+          path: validation/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
-          name: Dream-Synth-VST3-${{ matrix.os }}
-          path: Dream-Synth-*.vst3.zip
+          name: Dream-Synth-0.9.0-beta.1-VST3-Windows-x64-attempt-${{ github.run_attempt }}
+          path: Dream-Synth-0.9.0-beta.1-Windows-x64.vst3.zip
           if-no-files-found: error
-          retention-days: 7
+  macos-au:
+    if: github.ref_name != 'alpha-0.5.1-retro-lcd'
+    name: macOS Apple Silicon AUv2
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 8.0.18-security
+          path: JUCE
+      - name: Configure AU arm64
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          sw_vers
+          cmake -S desktop/glassynth -B build -DJUCE_ROOT="$GITHUB_WORKSPACE/JUCE" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DDREAM_SYNTH_FORMATS=AU -DBUILD_TESTING=ON
+      - name: Build AU and host tests
+        run: cmake --build build --config Release --parallel 2
+      - name: CTest (pre-install)
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error -E dream-au-smoke
+      - name: Package and validate the installed AU
+        shell: bash
+        run: |
+          bash desktop/glassynth/ci/validate-au.sh build "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Dream-Synth-0.9.0-beta.1-validation-macOS-attempt-${{ github.run_attempt }}
+          path: validation/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dream-Synth-0.9.0-beta.1-AU-macOS-arm64-attempt-${{ github.run_attempt }}
+          path: Dream-Synth-0.9.0-beta.1-macOS-arm64-AU.zip
+          if-no-files-found: error

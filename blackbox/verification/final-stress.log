@@ -1,0 +1,8 @@
+PASS stress mode 0 at 44100 Hz
+PASS stress mode 1 at 44100 Hz
+PASS stress mode 0 at 48000 Hz
+PASS stress mode 1 at 48000 Hz
+PASS stress mode 0 at 96000 Hz
+PASS stress mode 1 at 96000 Hz
+PASS stress mode 0 at 192000 Hz
+PASS stress mode 1 at 192000 Hz
