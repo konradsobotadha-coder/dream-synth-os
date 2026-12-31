@@ -476,7 +476,7 @@ private:
         holdButton.setToggleState(hold,juce::dontSendNotification);holdButton.setButtonText(hold?"ON / FROZEN":"OFF / LIVE");
     }
     void bridgeMessage(const juce::String& text){deviceStatus.setText(text,juce::dontSendNotification);}
-    void cancelConfirmation(){stagedWrite={};stagedRestore={};bankArmed=false;deviceSend.setButtonText("SEND TO DEVICE");}
+    void cancelConfirmation(){stagedWrite=juce::var{};stagedRestore=juce::var{};bankArmed=false;deviceSend.setButtonText("SEND TO DEVICE");}
     bool haveDevice() const{return deviceSession.isNotEmpty()&&deviceNames.size()==40;}
     bool slotReady() const{return haveDevice()&&bankBox.getSelectedId()==activeBank+1&&deviceSlots.getSelectedId()>=1&&deviceSlots.getSelectedId()<=40;}
     void updateSyncControls(){
@@ -528,7 +528,7 @@ private:
         if(!valid){bridgeMessage("Use a preset name of 1–16 printable ASCII characters.");return;}
         auto req=slotRequest("write");DreamSyncClient::put(req,"name",name);
         DreamSyncClient::put(req,"preset",juce::JSON::parse(processor.exportJson()));DreamSyncClient::put(req,"confirm",true);
-        bankArmed=false;stagedRestore={};stagedWrite=req;deviceSend.setButtonText("CONFIRM SEND");updateSyncControls();
+        bankArmed=false;stagedRestore=juce::var{};stagedWrite=req;deviceSend.setButtonText("CONFIRM SEND");updateSyncControls();
         const auto old=deviceNames[deviceSlots.getSelectedId()-1];
         bridgeMessage((old.isVoid()?juce::String("Save to empty slot"):juce::String("Overwrite ")+(old.toString().isEmpty()?juce::String("UNNAMED"):old.toString()))+
             " P"+juce::String(deviceSlots.getSelectedId()-1).paddedLeft('0',2)+" with "+name+"? Stop playing, then confirm. Snapshot captured.");
