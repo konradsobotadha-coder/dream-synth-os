@@ -18,12 +18,12 @@ The workflow checks:
 - Native arm64 executable and CoreAudio component identity (aufx/GsYn/Glss).
 - CTest independent DSP, panel, stress, envelope, body and Freeze regressions.
 - Preset bridge round-trip.
-- Ad-hoc signature and freshly installed AU validation by its exact component identity. Native validators are bounded so a CoreAudio stall fails clearly instead of waiting indefinitely.
+- Ad-hoc signature and freshly installed AU validation by its exact component identity. Wait for explicit CoreAudio registration before validation. Native validators are bounded so a CoreAudio stall fails clearly instead of waiting indefinitely.
 - Apple auval; JUCE host scan, editor, input/audio/state and processing.
 - Tracktion pluginval v1.0.4 strictness level 5.
 
 Validation logs are retained even on failure. Only after every check
 passes does the job move the archive into the published artifact path
-Dream-Synth-0.5.1-macOS-arm64-AU.zip. It is not notarized. Unzip and install
+Dream-Synth-0.9.0-beta.1-macOS-arm64-AU.zip. It is not notarized. Unzip and install
 the .component under ~/Library/Audio/Plug-Ins/Components. Compatibility
 with older macOS/individual DAWs still requires testing on those systems.

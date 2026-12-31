@@ -51,6 +51,26 @@ except subprocess.TimeoutExpired:
 sys.exit(code if code>=0 else 128-code)
 PYCODE
 }
+# A user-domain AU can be installed after the registrar has already cached
+# the Components directory. Refresh only the current CI user's registrar,
+# then require the exact component to be listed before running auval.
+touch "$component_dir"
+killall -TERM AudioComponentRegistrar 2>/dev/null || true
+registered=0
+for attempt in $(seq 1 12); do
+    echo "Waiting for CoreAudio registration ($attempt/12)"
+    if bounded 20 auval -a > validation/au-registration.log 2>&1 &&
+        grep -Eq '(^|[[:space:]])aufx[[:space:]]+GsYn[[:space:]]+Glss([[:space:]]|$)' validation/au-registration.log; then
+        registered=1
+        break
+    fi
+    sleep 2
+done
+cat validation/au-registration.log
+if [[ "$registered" != 1 ]]; then
+    echo "Expected AU identity aufx/GsYn/Glss was not registered; refusing to publish." >&2
+    exit 1
+fi
 echo "Installed arm64 AU at $installed; validating specific component."
 bounded 180 auval -v aufx GsYn Glss 2>&1 | tee validation/auval.log
 grep -q 'AU VALIDATION SUCCEEDED' validation/auval.log
