@@ -463,6 +463,22 @@ private:
         }
     }
     void timerCallback() override {
+        // Screenshot-only instrumentation; UI painting and layout are unchanged.
+        static bool captured=false;
+        if(!captured && juce::SystemStats::getEnvironmentVariable("DREAM_CAPTURE_UI","0")=="1"){
+            captured=true;
+            const auto directory=juce::File::getCurrentWorkingDirectory().getChildFile("validation");
+            directory.createDirectory();
+            const auto capture=[&](const char* name){
+                auto image=createComponentSnapshot(getLocalBounds(),true,1.0f);
+                juce::FileOutputStream stream(directory.getChildFile(name));
+                juce::PNGImageFormat png;
+                if(stream.openedOk()){png.writeImageToStream(image,stream);stream.flush();}
+            };
+            capture("Dream-Synth-Beta-Plugin-Home.png");
+            go(panel::FX);capture("Dream-Synth-Beta-Plugin-Synth.png");
+            go(panel::Home);
+        }
         if(++syncTick>=6){syncTick=0;if(auto reply=bridge.poll())finishDeviceRequest(*reply);}
         heldInput=vintage::decay(heldInput,processor.takeInputPeak());
         heldOutput=vintage::decay(heldOutput,processor.takeOutputPeak());
