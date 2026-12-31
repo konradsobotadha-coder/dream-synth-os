@@ -474,6 +474,22 @@ private:
         if(!master.isMouseButtonDown())master.setValue(processor.parameter(GS_LEVEL).get(),juce::dontSendNotification);
         if(model.editing&&model.canEdit()&&!para.isMouseButtonDown())para.setValue(processor.value(model.parameter()),juce::dontSendNotification);
         refreshRows();refreshAdvanced();repaint();
+        // Preview branch only: native editor capture after the real GUI refresh.
+        static bool captured=false;
+        if(!captured && juce::SystemStats::getEnvironmentVariable("DREAM_CAPTURE_UI","0")=="1"){
+            captured=true;
+            const auto directory=juce::File::getCurrentWorkingDirectory().getChildFile("validation");
+            directory.createDirectory();
+            const auto capture=[&](const char* name){
+                auto image=createComponentSnapshot(getLocalBounds(),true,1.0f);
+                juce::FileOutputStream stream(directory.getChildFile(name));
+                juce::PNGImageFormat png;
+                if(stream.openedOk()){png.writeImageToStream(image,stream);stream.flush();}
+            };
+            capture("Dream-Synth-Beta-UI-Home.png");
+            go(panel::FX);capture("Dream-Synth-Beta-UI-Synth.png");
+            go(panel::Home);
+        }
     }
     void refreshAdvanced(){
         for(int i=0;i<advancedCount;i++)if(!advancedSliders[i].isMouseButtonDown()){
