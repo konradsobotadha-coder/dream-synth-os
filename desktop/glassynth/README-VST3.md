@@ -2,6 +2,8 @@
 
 ## Public source and downloads
 
+[**Download VST3 for Windows x64 — Beta 1**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.0-beta.1/Dream-Synth-0.9.0-beta.1-Windows-x64.vst3.zip)
+
 The Windows VST3 plugin is compiled here from [Plugin.cpp](Plugin.cpp), [CMakeLists.txt](CMakeLists.txt) and the [shared DSP](../../modules/pedal-effects). JUCE generates the VST3 wrapper. The same source builds AU on macOS, with equivalent synthesis and preset capabilities.
 
 - [Validated Windows VST3 CI artifact](https://github.com/konradsobotadha-coder/dream-synth-os/actions/runs/52980020104/artifacts/18335822529) (GitHub sign-in may be required; artifacts expire).

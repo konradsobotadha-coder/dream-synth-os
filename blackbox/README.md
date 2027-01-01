@@ -1,5 +1,7 @@
 # Dream Synth OS — standalone BlackBox beta
 
+[**Download standalone BlackBox firmware + USB installer — Beta 1**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.0-beta.1/Dream-Synth-OS-0.9.0-beta.1-BlackBox-Installer.zip)
+
 Dream Synth OS 0.9.0-beta.1 is an original guitar DI synthesizer running directly on BlackBox, based on the pinned COMPUTE firmware foundation. Legacy and Modern packages are independent standalone images, not overlays. The native firmware, installer modifications, ten exact LLFX modules and thirteen factory presets are in this repository. Historical alpha packages remain available for recovery. Existing user libraries are preserved by updates.
 
 ## Rebuild

@@ -20,16 +20,22 @@ The six original models are Bowed Strings, Harmonic Synth, Velvet Reed, Broken G
 ## Beta status
 This is a **controlled beta candidate**, not a production or live-performance qualification. Both native firmware profiles are built locally and structurally verified; software tests cover factory parity, offline installation and recovery, codec and protocol regressions. Real USB, hardware switching, sustained DSP load and actual latency need user/bench testing. Windows x64 VST3 and macOS arm64 AUv2 have passed native compilation, host loading and pluginval 1.0.4 strictness level 5. The AU also passed Apple auval on CircleCI. The approved macOS build is ad-hoc signed, not Apple-notarized. See [Windows CI](https://github.com/konradsobotadha-coder/dream-synth-os/actions/runs/52980020104) and [macOS CircleCI #46](https://app.circleci.com/pipelines/github/konradsobotadha-coder/dream-synth-os/46/workflows/e9190e6b-e8a9-42cd-ad0e-19aa7c51e4de/jobs/22). The validated source revision is [e5b33b4](https://github.com/konradsobotadha-coder/dream-synth-os/commit/e5b33b4f8d425aa9795f83b898882d47af17ddfa). See [BETA-TESTING.md](BETA-TESTING.md) and [PROJECT-SPEC.md](PROJECT-SPEC.md).
 
-## Public source and downloads
+## Downloads — 0.9.0 Beta 1
 
-| Component | Source / build guide |
-| --- | --- |
-| Windows x64 VST3 | [VST3 source and installation](desktop/glassynth/README-VST3.md) · [Validated Windows artifact](https://github.com/konradsobotadha-coder/dream-synth-os/actions/runs/52980020104/artifacts/18335822529) |
-| macOS arm64 AUv2 | [AU source and installation](desktop/glassynth/README-AU.md) · [Validated CircleCI artifacts](https://app.circleci.com/pipelines/github/konradsobotadha-coder/dream-synth-os/46/workflows/e9190e6b-e8a9-42cd-ad0e-19aa7c51e4de/jobs/22/artifacts) |
-| Shared desktop processor and UI | [Plugin.cpp](desktop/glassynth/Plugin.cpp) · [CMakeLists.txt](desktop/glassynth/CMakeLists.txt) |
-| Independent BlackBox firmware | [Native source and installer](blackbox/README.md) |
+**Controlled beta — not production or stage-qualified.** Back up stock BlackBox firmware before installing.
 
-Both plugin formats use the **same public JUCE source directory**. JUCE generates platform-specific wrappers. Download validated binaries from the CI links above or [GitHub Releases](https://github.com/konradsobotadha-coder/dream-synth-os/releases) when available. CI artifacts may require sign-in and expire.
+| Platform | Download | Instructions and source |
+| --- | --- | --- |
+| M-VAVE BlackBox Legacy / Modern | [**Download firmware + USB installer**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.0-beta.1/Dream-Synth-OS-0.9.0-beta.1-BlackBox-Installer.zip) | [Firmware guide](blackbox/README.md) |
+| Windows x64 | [**Download VST3**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.0-beta.1/Dream-Synth-0.9.0-beta.1-Windows-x64.vst3.zip) | [VST3 guide](desktop/glassynth/README-VST3.md) |
+| macOS Apple Silicon | [**Download AU**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.0-beta.1/Dream-Synth-0.9.0-beta.1-macOS-arm64-AU.zip) | [AU guide](desktop/glassynth/README-AU.md) |
+| Complete tester package | [**Download all components**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.0-beta.1/Dream-Synth-OS-0.9.0-beta.1-UI-Approved-Full-Tester-Package.zip) | [Tester guide](BETA-TESTING.md) |
+
+[Current beta release](https://github.com/konradsobotadha-coder/dream-synth-os/releases/tag/v0.9.0-beta.1) · [Report a bug](https://github.com/konradsobotadha-coder/dream-synth-os/issues)
+
+## Public source
+
+Both plugin formats use the **same public JUCE source directory**. JUCE generates platform-specific wrappers. See [Plugin.cpp](desktop/glassynth/Plugin.cpp), [CMakeLists.txt](desktop/glassynth/CMakeLists.txt), [desktop source overview](desktop/glassynth/README.md) and [BlackBox source](blackbox/README.md). Historical alpha builds are not recommended for download.
 
 ## Builds and testing
 
