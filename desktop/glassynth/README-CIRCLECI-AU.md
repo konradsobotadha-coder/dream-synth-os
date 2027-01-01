@@ -4,7 +4,9 @@ Beta 0.9.0-beta.1 uses the same native Apple Silicon M4 Pro / Xcode 26.4.1
 runner previously used for the build-only fallback. Only arm64 AUv2 is
 built, targeting macOS 12.0. No Intel plug-in or VST3 for Mac is built.
 The public GitHub repository supplies the source; its desktop Actions
-workflow skips its macOS job on the beta branch; Windows and firmware CI still run.
+workflow also defines a macOS job, but the approved native AU for Beta 1 was validated on CircleCI. Windows and firmware CI run on GitHub Actions.
+
+[Confirmed successful Beta 1 job](https://app.circleci.com/pipelines/github/konradsobotadha-coder/dream-synth-os/46/workflows/e9190e6b-e8a9-42cd-ad0e-19aa7c51e4de/jobs/22) — source revision `e5b33b4`.
 
 ## Running
 

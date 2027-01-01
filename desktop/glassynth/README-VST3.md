@@ -1,41 +1,38 @@
-# DREAM SYNTH OS — VST3 dla Windows (historyczna dokumentacja alpha 0.3.0)
+# Dream Synth OS 0.9.0 Beta 1 — Windows VST3 (x64)
 
-**Od wersji 0.6.0 na macOS wspierany jest wyłącznie [AU](README-AU.md).**
+## Public source and downloads
 
-Samodzielny projekt źródłowy wtyczki. Jest to **efekt gitarowy audio** (mono lub stereo), nie instrument MIDI.
-Wykorzystuje ten sam kod DSP i dziewięć parametrów co LLFX 0.2.0. Identyfikator VST3 oraz format DreamSynth-2 pozostają bez zmian. Wygląd nawiązuje do interfejsu Dream Synth OS na BlackBoxie.
+The Windows VST3 plugin is compiled here from [Plugin.cpp](Plugin.cpp), [CMakeLists.txt](CMakeLists.txt) and the [shared DSP](../../modules/pedal-effects). JUCE generates the VST3 wrapper. The same source builds AU on macOS, with equivalent synthesis and preset capabilities.
 
-## Sterowanie
-* HOME: ekran aktywnego presetu, PARA wybiera jeden z trzech, LOAD ładuje go.
-* FX: DRIVE, OCTAVE (harmoniczne), TONE, RESONANCE.
-* AMP: SWEEP, ATTACK, RELEASE.
-* CAB: MIX, LEVEL. MASTER reguluje ten sam LEVEL (nie ma niezależnego gainu).
-* PARA: wybiera wiersz; EDIT przełącza na regulację, OK wraca do wyboru. Wiersze można też regulować bezpośrednio myszą.
-* PREV/NEXT: poprzedni/następny preset. Gwiazdka oznacza nastawy inne niż fabryczne.
-* MOD/DLY/REV: sekcje jeszcze niedostępne; użyj efektów DAW lub zewnętrznych.
-* Import/Export JSON: kompatybilny format DreamSynth-2, stary Glassynth-1 odczytywany z domyślną rezonancją.
+- [Validated Windows VST3 CI artifact](https://github.com/konradsobotadha-coder/dream-synth-os/actions/runs/52980020104/artifacts/18335822529) (GitHub sign-in may be required; artifacts expire).
+- [Windows validation reports](https://github.com/konradsobotadha-coder/dream-synth-os/actions/runs/52980020104/artifacts/18336745746).
+- [GitHub Releases](https://github.com/konradsobotadha-coder/dream-synth-os/releases) for published release packages.
 
-## Wariant A — GitHub Actions (bez własnego kompilatora)
-1. Stwórz własne prywatne repozytorium i umieść w nim zawartość ZIP z zachowaniem ukrytego katalogu .github.
-2. W Actions wybierz "Dream Synth VST3 alpha", Run workflow. Workflow uruchamia się także po zmianach źródeł.
-3. Po zielonym statusie pobierz artefakt właściwy dla OS. W środku znajduje się ZIP z pełnym bundle VST3.
-4. Nie traktuj zielonego buildu jako testu DAW ani jako oficjalnie podpisanego wydania.
+## Install on Windows
 
-## Wariant B — lokalnie
-CMake 3.22+, Git, Visual Studio 2022 z Desktop development with C++ (Windows). CMake pobiera przypiętą wersję JUCE; można zamiast tego podać -DJUCE_ROOT=/ścieżka/do/JUCE.
+Extract the downloaded artifact and its inner VST3 ZIP, if present. Copy the complete `Dream Synth.vst3` bundle to the standard 64-bit VST3 directory `C:\Program Files\Common Files\VST3\` (administrator permission may be needed). Rescan plugins in the DAW. Load Dream Synth as an audio effect on a guitar DI track, not as a MIDI instrument. Do not copy only the inner binary.
 
-Windows (PowerShell):
+## Build from source
+
+Requirements: Windows x64, Visual Studio 2022 with Desktop development with C++, Git, CMake 3.22+, JUCE 8.0.18-security. Run in PowerShell from the repository root:
+
 ```powershell
-cmake -S desktop/glassynth -B build -A x64
+git clone --branch main https://github.com/konradsobotadha-coder/dream-synth-os.git
+cd dream-synth-os
+git clone --depth 1 --branch 8.0.18-security https://github.com/juce-framework/JUCE.git JUCE
+cmake -S desktop/glassynth -B build -DJUCE_ROOT="$PWD/JUCE" -A x64 -DDREAM_SYNTH_FORMATS=VST3 -DBUILD_TESTING=ON
 cmake --build build --config Release --parallel 2
-ctest --test-dir build -C Release --output-on-failure
+ctest --test-dir build -C Release --output-on-failure --no-tests=error
 ```
 
-Wynik: build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3 (pełny bundle).
-Umieść pełny folder .vst3 w katalogu wtyczek VST3 używanym przez DAW, uruchom ponowne skanowanie, dodaj Dream Synth jako efekt audio na kanale gitary.
-Na Windows nie ma podpisu wydawcy.
+Output: `build/Glassynth_artefacts/Release/VST3/Dream Synth.vst3`.
 
-## Stan weryfikacji
-PASS: test modelu panelu (mapowanie wszystkich parametrów, przyciski, tryb edycji, trzy presety), kontrola manifestu i pełne istniejące testy hostowego DSP. W tej sesji nie ma CMake, JUCE, SDK macOS ani kompilatora Windows; próba pobrania JUCE nie powiodła się. Workflow, integracja JUCE, widok natywnego okna i binaria dla obu OS nie zostały uruchomione. Presety nie zostały dostrojone odsłuchowo do referencji. Nie dystrybuować jako zweryfikowanego produktu.
+The [CI workflow](../../.github/workflows/dream-synth-vst3.yml) additionally packages and loads the binary in a JUCE host and runs pluginval 1.0.4 at strictness level 5. The approved native build passed those checks.
 
-Licencja: GPL-3.0-only. Pełny kod DSP i VST dostarczony w archiwum. Zewnętrzny framework JUCE pobierany oddzielnie. 
+## Operation
+
+Retro LCD, six synthesis models, 33 shared controls, thirteen Dream factory presets and the SYN / FRZ / MOD / DLY / REV chain. No amp/cab modules or extra desktop-only sounds. MASTER at 12 o'clock represents 50% volume.
+
+For hardware preset and bank transfer use the plugin's built-in USB-MIDI panel: select both MIDI ports, REFRESH DEVICE, READ TO PLUGIN or SEND TO DEVICE + CONFIRM SEND. See [Preset and bank sync](README-SYNC.md). A separate installer is required only to flash the independent BlackBox firmware.
+
+See [Beta testing](../../BETA-TESTING.md) for controlled testing, limitations and bug reporting. Physical hardware and individual DAW compatibility still require testing.
