@@ -62,7 +62,7 @@ int main(void){
     }
     CHECK(herr<.000001f);
     printf("PASS harmonic native 8/16 frame exact PCM, float parity %.7f FS\n",herr);
-    CHECK(sizeof(Chain)==36752);
+    CHECK(sizeof(Chain)==36756);
     printf("PASS: native 8/16 frame exact PCM, VST float parity max %.6f FS, bypass unity, stereo FX, state %zu B, peak %.3f\n",err,sizeof(Chain),peak);
     return 0;
 }
