@@ -1,6 +1,6 @@
 # Native macOS full validation — CircleCI
 
-Beta 0.9.0-beta.1 uses the same native Apple Silicon M4 Pro / Xcode 26.4.1
+Beta 0.9.2-beta uses the same native Apple Silicon M4 Pro / Xcode 26.4.1
 runner previously used for the build-only fallback. Only arm64 AUv2 is
 built, targeting macOS 12.0. No Intel plug-in or VST3 for Mac is built.
 The public GitHub repository supplies the source; its desktop Actions
@@ -8,7 +8,7 @@ workflow skips its macOS job on the beta branch; Windows and firmware CI still r
 
 ## Running
 
-Select branch beta-0.9.0 in the existing connected CircleCI
+Select branch beta-0.9.2 in the existing connected CircleCI
 project. This configuration uses the existing job and does not change
 billing or request a paid plan. Actual execution depends on the
 organization's resource eligibility and available credits.
@@ -16,7 +16,7 @@ organization's resource eligibility and available credits.
 The workflow checks:
 
 - Native arm64 executable and CoreAudio component identity (aufx/GsYn/Glss).
-- CTest independent DSP, panel, stress, envelope, body and Freeze regressions.
+- CTest independent DSP, panel, stress, envelope, body and preset migration regressions.
 - Preset bridge round-trip.
 - Ad-hoc signature and freshly installed AU validation by its exact component identity. CircleCI uses the standard system Components path on its disposable runner and retries the exact AU identity; local runs keep the user-only path. Native validators are bounded so a CoreAudio stall fails clearly instead of waiting indefinitely.
 - Apple auval; JUCE host scan, editor, input/audio/state and processing.
@@ -24,7 +24,7 @@ The workflow checks:
 
 Validation logs are retained even on failure. Only after every check
 passes does the job move the archive into the published artifact path
-Dream-Synth-0.9.0-beta.1-macOS-arm64-AU.zip. It is not notarized. Unzip and install
+Dream-Synth-0.9.2-beta-macOS-arm64-AU.zip. It is not notarized. Unzip and install
 the .component under ~/Library/Audio/Plug-Ins/Components. Compatibility
 with older macOS/individual DAWs still requires testing on those systems.
 

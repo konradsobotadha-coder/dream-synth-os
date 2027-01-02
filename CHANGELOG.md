@@ -1,5 +1,13 @@
 # Change log
 
+## 0.9.2-beta — reliability and exclusive footswitch controls
+
+- Left previous preset, right next preset, hold both 350 ms for tuner. No other footswitch gestures or tempo actions.
+- Remove Freeze from the active firmware, catalog, desktop DSP, controls and preset schema; compatible legacy presets are normalized without discarding other parameters.
+- DreamSynth-8: 31 shared controls, four processing stages, nine modules, thirteen factory presets.
+- First-bank factory provisioning and empty-bank recovery; independent installer, Phosphor Focus and direct USB-MIDI plugin sync.
+- Both BlackBox profiles, Windows VST3 and macOS arm64 AU; physical hardware and actual latency remain unverified.
+
 ## 0.9.0-beta.1 — feature freeze / controlled beta candidate
 
 - Desktop UI polish: centered library/USB labels, correct beta branding, initial MASTER position and formatted synthesis/model readouts. No DSP, preset schema, USB protocol or firmware changes.
