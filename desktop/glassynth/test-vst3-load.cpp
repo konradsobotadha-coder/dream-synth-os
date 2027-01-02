@@ -59,7 +59,7 @@ int main(int argc,char** argv){
         std::cout<<"Found "<<desc[0]->name<<std::endl;
         juce::String error;auto p=manager.createPluginInstance(*desc[0],48000,64,error);
         if(!p){std::cerr<<error<<std::endl;return 2;}
-        require(p->getParameters().size()>=33,"missing BOWED controls");
+        require(p->getParameters().size()==32,"missing BOWED controls");
         require(p->getLatencySamples()==0,"unexpected synthesis buffering");
         require(p->getTailLengthSeconds()>=40.,"reported delay/reverb tail is too short");
         require(p->hasEditor(),"missing editor");

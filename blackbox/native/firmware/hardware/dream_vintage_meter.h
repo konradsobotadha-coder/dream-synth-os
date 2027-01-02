@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 /* RGB565 equivalents of the desktop's LCD, ink, dim track and amber. */
-enum { DREAM_LCD=0xd729, DREAM_INK=0x10c1, DREAM_TRACK=0x9d66, DREAM_AMBER=0xd729 };
+enum { DREAM_LCD=0xd749, DREAM_INK=0x10c1, DREAM_TRACK=0xa5a8, DREAM_AMBER=0xd749 };
 /* PCM24 magnitudes; a sampled peak, not a calibrated true-peak meter. */
 static inline unsigned dream_magnitude(int32_t sample) {
     return sample<0 ? (unsigned)(-(int64_t)sample) : (unsigned)sample;

@@ -2,7 +2,6 @@
 #include "../../modules/pedal-effects/bowed-core.h"
 #include "../../modules/pedal-effects/bowed-harmonic-core.h"
 #include "../../modules/pedal-effects/bowed-fx.h"
-#include "../../modules/pedal-effects/bowed-freeze.h"
 #include "../../modules/pedal-effects/bowed-params.h"
 #include "llfx.h"
 #include <stdio.h>

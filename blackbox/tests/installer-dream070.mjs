@@ -50,7 +50,7 @@ for (const version of ["m6-store-02", "m6-store-01", "m5-dma16-01", "m5-dma32-01
   assert.equal(build.product, version === "m6-store-02" ? "BlackBox_972" : version === "m6-store-01" ? "BlackBox_971" : "BlackBox_970");
   assert.ok(build.label.includes(version));
 }
-assert.equal((await loadBuild("m9-ble-isolate-01")).label, "COMPUTE 0.2.2 m9-ble-isolate-01");
+assert.equal((await loadBuild("m9-ble-isolate-01")).label, "Previous firmware m9-ble-isolate-01");
 const archivedTrials=["0.7.15-ble","0.7.14-ble","0.7.13-ble","0.7.12-ble","0.7.11-ble","0.7.10-ble","0.7.7-memory"];
 const defaultBuild=defaultVersion, previousBuild="0.4.5";
 const hardwareDspBuild="0.5.0-alpha.hwdsp.1", rollbackVersion="0.5.0-blefix";
@@ -59,7 +59,7 @@ const header=await readFile(new URL("../firmware/core/version.h", root),"utf8");
 const candidate=header.match(/#define COMPUTE_VERSION "([^"]+)"/)[1];
 // The current release is the default, with an explicit rollback to 0.9.4.
 const rollback="0.9.4";
-assert.equal(defaultBuild,"0.9.6-dream.0.9.0-beta.1");
+assert.equal(defaultBuild,"0.9.6-dream.0.9.2-beta");
 assert.equal(defaultBuild,candidate);
 for (const modern of [false,true,null]) for (const previous of [0,1])
   await assert.rejects(loadBuild("0.9.5",modern,previous),/Withdrawn/);
@@ -90,11 +90,11 @@ for(const modern of [false,true]) {
   assert.equal(active.product,modern?"BlackBox_977":"BlackBox_976");
   assert.equal((await (await loadBuild(defaultBuild,null)).packageFor(modern)).sha256,active.sha256);
 }
-await assert.rejects(loadBuild("0.7.8"),/Unknown COMPUTE build/);
+await assert.rejects(loadBuild("0.7.8"),/Unknown firmware build/);
 assert.equal((await loadBuild("0.7.6")).layout,"LIB5");
 assert.equal((await loadBuild("0.6.1-parallel")).layout,"LIB5");
 assert(!(await readdir(new URL("firmware/",root))).includes("0.6.0-parallel"));
-for (const modern of [false,true]) await assert.rejects(loadBuild("0.6.0-parallel",modern),/Unknown COMPUTE build/);
+for (const modern of [false,true]) await assert.rejects(loadBuild("0.6.0-parallel",modern),/Unknown firmware build/);
 const recommended=defaultBuild, previous="0.8.6-lib6";
 const experimental="0.8.7-switching";
 for (const version of [recommended,previous,experimental]) for (const modern of [false,true]) {
@@ -114,7 +114,7 @@ assert.equal(current.layout,"LIB6");
 assert.equal((await loadBuild(rollbackVersion)).layout,"LIB4");
 assert.equal((await loadBuild(rollbackVersion,true)).product,"BlackBox_975");
 assert.equal(current.firmware,"COMPUTE");
-assert.equal(current.label,"COMPUTE "+defaultBuild);
+assert.equal(current.label,"Dream Synth OS "+defaultBuild.split("dream.")[1]);
 const modern=await loadBuild(defaultBuild,true);
 assert.equal(modern.label,current.label);
 for (const isModern of [false,true]) for (const [i,id] of [[1,"d6abd858b1d0"],[2,"120b31202a92"]]) {
@@ -141,10 +141,10 @@ if (hardwareDspBuild) {
 const previousModern=await loadBuild(previousBuild,true);
 assert.equal(previousModern.product,"BlackBox_975");
 assert.equal(previousModern.selection,previousBuild);
-assert.equal((await loadBuild("m9-ble-02")).label, "COMPUTE 0.2.2 m9-ble-02");
-assert.equal((await loadBuild("m9-ble-01")).label, "COMPUTE 0.2.2 m9-ble-01");
-assert.equal((await loadBuild("m3-gate-01")).label, "COMPUTE 0.2.2 m3-gate-01");
-assert.equal((await loadBuild("bench-perf-48000-64")).label, "COMPUTE 0.2.2 bench-perf-48000-64");
+assert.equal((await loadBuild("m9-ble-02")).label, "Previous firmware m9-ble-02");
+assert.equal((await loadBuild("m9-ble-01")).label, "Previous firmware m9-ble-01");
+assert.equal((await loadBuild("m3-gate-01")).label, "Previous firmware m3-gate-01");
+assert.equal((await loadBuild("bench-perf-48000-64")).label, "Previous firmware bench-perf-48000-64");
 await assert.rejects(loadBuild("bench-trace-48000-16"));
 const original = globalThis.fetch;
 for (const ext of ["json", "fwsc"]) {
@@ -223,7 +223,7 @@ assert.equal(elements.has("select-latest"), false);
 assert(!elements.has("version-options"));
 assert(!elements.has("firmware-version") && !elements.has("version-control"));
 assert.deepEqual(packages,[]);
-assert.equal(el("pkgver").textContent,"Dream Synth OS 0.9.0-beta.1");
+assert.equal(el("pkgver").textContent,"Dream Synth OS 0.9.2-beta");
 const sequenceBuild = "m12-sequence-editor-01";
 assert.equal((await loadBuild(sequenceBuild)).product,"BlackBox_972");
 assert.equal(el("basic-modules").disabled,true);
@@ -239,7 +239,7 @@ for (const version of [8, 9, 16, 17, 19, 20, 21, 22, 23, 970]) {
   identified = {id: {text: "BlackBox_" + String(version).padStart(3,"0"), model: "BlackBox", version}, name: input.name, inputId: input.id, outputId: output.id};
   await el("connect").onclick();
   assert.deepEqual(requested, {sysex: true});
-  assert.equal(el("d-fw").textContent,version===970 ? "COMPUTE · Version unknown" : "Stock V"+version);
+  assert.equal(el("d-fw").textContent,version===970 ? "BlackBox · Version unknown" : "Stock V"+version);
   assert.equal(el("install").disabled, version===970);
   assert.equal(el("install").textContent,"Install Dream Synth OS");
   assert.equal(frames.length,0);
@@ -248,12 +248,12 @@ assert.equal((await loadBuild("m8-cab-01")).product, "BlackBox_972");
 assert.equal((await loadBuild("m8-ui-02")).product, "BlackBox_972");
 identified={id:{text:"BlackBox_974",model:"BlackBox",version:974},name:input.name,inputId:input.id,outputId:output.id};
 await el("connect").onclick();
-assert.equal(el("d-fw").textContent,"COMPUTE · Version unknown");
+assert.equal(el("d-fw").textContent,"BlackBox · Version unknown");
 identity="COMPUTE|0.4.0-rc.1|Legacy|LIB4|1.4|feed1234beef";
 await el("connect").onclick();
-assert.equal(el("d-fw").textContent,"COMPUTE 0.4.0-rc.1");
+assert.equal(el("d-fw").textContent,"Previous firmware 0.4.0-rc.1");
 assert(!elements.has("firmware-details") && !elements.has("rollback-link"));
-assert.equal(el("pkgver").textContent,"Dream Synth OS 0.9.0-beta.1");
+assert.equal(el("pkgver").textContent,"Dream Synth OS 0.9.2-beta");
 assert.equal(el("clean-install").disabled,true);
 assert.equal(el("mode-label").hidden,true);
 // Direct stock install with USB loss after the transaction is bound.
@@ -381,8 +381,10 @@ for (const current of [await loadBuild(defaultBuild)]) {
   };
   Updater.prototype.write=async (_,transfer)=>{
     const lib=readLibrary(transfer.subarray(0,0x100000),"LIB6");
-    assert.equal(lib.files.size,10);
-    assert.deepEqual(lib.banks.map(b=>b.name),["DEFAULT","DREAM SYNTH"]);
+    assert.equal(lib.files.size,9);
+    assert.deepEqual(lib.banks.map(b=>b.name),["DEFAULT"]);
+    assert.equal(lib.active,1);
+    assert.equal(lib.banks[0].positions.filter(Boolean).length,13);
     if (!attempt) {
       attempt=transfer;
       const pin=transfer.subarray(0x100420,0x100440);

@@ -6,7 +6,7 @@ set -euo pipefail
 build_dir="${1:-build}"
 temp_dir="${2:?pass a temporary directory}"
 bundle="$build_dir/Glassynth_artefacts/Release/AU/Dream Synth.component"
-archive="Dream-Synth-0.9.0-beta.1-macOS-arm64-AU.zip"
+archive="Dream-Synth-0.9.2-beta-macOS-arm64-AU.zip"
 component_dir="$HOME/Library/Audio/Plug-Ins/Components"
 installed="$component_dir/Dream Synth.component"
 # CircleCI runners are disposable and may not expose the login user's GUI
@@ -39,7 +39,7 @@ fi
 # artifact even if a headless OS cannot register the AU. Never move it to
 # the validated release path unless all required validators succeed.
 mkdir -p candidate
-cp "$archive" candidate/Dream-Synth-0.9.0-beta.1-macOS-arm64-AU-BUILD-ONLY.zip
+cp "$archive" candidate/Dream-Synth-0.9.2-beta-macOS-arm64-AU-BUILD-ONLY.zip
 if [[ "$system_install" == 1 ]]; then sudo -n mkdir -p "$component_dir"; sudo -n ditto -x -k "$archive" "$component_dir"; else mkdir -p "$component_dir"; ditto -x -k "$archive" "$component_dir"; fi
 codesign --verify --deep --strict "$installed"
 test "$(lipo -archs "$installed/Contents/MacOS/$exe")" = arm64

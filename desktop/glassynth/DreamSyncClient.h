@@ -39,10 +39,11 @@ public:
         stopping=true;cv.notify_all();if(worker.joinable())worker.join();closePorts();
     }
 private:
+    juce::String syncedVersion;
     using Bytes=dreamusb::Bytes;
     using Clock=std::chrono::steady_clock;
     static dreamusb::Modules modules(){
-        const std::array<const char*,10> names{"bowed-pad.llfx","bowed-harmonic.llfx","velvet-reed.llfx","broken-glass.llfx","deep-resonance.llfx","vintage-poly.llfx","bowed-freeze.llfx","bowed-chorus.llfx","bowed-delay.llfx","bowed-reverb.llfx"};
+        const std::array<const char*,9> names{"bowed-pad.llfx","bowed-harmonic.llfx","velvet-reed.llfx","broken-glass.llfx","deep-resonance.llfx","vintage-poly.llfx","bowed-chorus.llfx","bowed-delay.llfx","bowed-reverb.llfx"};
         dreamusb::Modules m;
         for(size_t i=0;i<names.size();++i){int n=0;const char* p=nullptr;for(int j=0;j<DreamUsbModules::namedResourceListSize;++j)if(std::string(DreamUsbModules::originalFilenames[j])==names[i]){p=DreamUsbModules::getNamedResource(DreamUsbModules::namedResourceList[j],n);break;}dreamusb::require(p&&n>0,"Embedded Dream module unavailable");auto b=reinterpret_cast<const uint8_t*>(p);m[i]=Bytes(b,b+n);}
         return m;
@@ -90,20 +91,21 @@ private:
         auto caps=x(9,0,{});dreamusb::require(caps.size()>=7&&(caps[6]&128)&&(caps[4]&16),"Incompatible USB firmware");
         auto bytes=x(9,1,{});dreamusb::require(!bytes.empty(),"Missing firmware identity");auto text=juce::String::fromUTF8(reinterpret_cast<const char*>(bytes.data()),int(bytes.size()));
         auto fields=juce::StringArray::fromTokens(text,"|","");
-        dreamusb::require(fields.size()==6&&fields[0]=="COMPUTE"&&fields[1]=="0.9.6-dream.0.9.0-beta.1"&&fields[3]=="LIB6"&&fields[4]=="1.6","Requires Dream Synth OS 0.9.0-beta.1 with LIB6");
+        dreamusb::require(fields.size()==6&&fields[0]=="COMPUTE"&&fields[1]=="0.9.6-dream.0.9.2-beta"&&fields[3]=="LIB6"&&fields[4]=="1.6","Requires Dream Synth OS 0.9.2 Beta with LIB6");
+        syncedVersion=fields[1].fromFirstOccurrenceOf("dream.",false,false);
     }
     static juce::var preset(const dreamusb::Values& values){
-        auto v=object();put(v,"format",values[17]>1?"DreamSynth-7":"DreamSynth-6");put(v,"module","42575044");
+        auto v=object();put(v,"format","DreamSynth-8");put(v,"module","42575044");
         juce::Array<juce::var> a;for(auto n:values)a.add(n);put(v,"values",juce::var(a));return v;
     }
     static dreamusb::Values values(const juce::var& v){
         dreamusb::require(v.getProperty("module",{}).toString()=="42575044","Incompatible preset schema");auto format=v.getProperty("format",{}).toString();
-        dreamusb::require(format=="DreamSynth-6"||format=="DreamSynth-7","Incompatible preset schema");auto arr=v.getProperty("values",{});auto a=arr.getArray();dreamusb::require(a&&a->size()==33,"Invalid preset values");
-        dreamusb::Values r{};for(int i=0;i<33;++i){dreamusb::require((*a)[i].isInt(),"Non-integer preset value");r[i]=int((*a)[i]);}
-        dreamusb::require(format=="DreamSynth-7"||r[17]<=1,"Invalid engine model");return r;
+        dreamusb::require(format=="DreamSynth-8","Incompatible preset schema");auto arr=v.getProperty("values",{});auto a=arr.getArray();dreamusb::require(a&&a->size()==31,"Invalid preset values");
+        dreamusb::Values r{};for(int i=0;i<31;++i){dreamusb::require((*a)[i].isInt(),"Non-integer preset value");r[i]=int((*a)[i]);}
+        dreamusb::require(r[17]>=0&&r[17]<6,"Invalid engine model");return r;
     }
     juce::var listResult(const dreamusb::Directory& dir,const dreamusb::BankList& banks){
-        auto r=object();put(r,"ok",true);put(r,"session",session);put(r,"bank",juce::var(juce::int64(dir.bank)));put(r,"firmware","0.9.0-beta.1");
+        auto r=object();put(r,"ok",true);put(r,"session",session);put(r,"bank",juce::var(juce::int64(dir.bank)));put(r,"firmware",syncedVersion);
         juce::Array<juce::var> a;for(auto& n:dir.names)a.add(!n?juce::var{}:juce::var(juce::String::fromUTF8(n->data(),int(n->size()))));put(r,"names",juce::var(a));
         juce::Array<juce::var> rows;for(auto& b:banks){auto row=object();put(row,"name",juce::String(b.name));put(row,"uid",juce::var(juce::int64(b.uid)));put(row,"revision",juce::var(juce::int64(b.revision)));rows.add(row);}
         put(r,"banks",juce::var(rows));put(r,"activeBank",int(banks[0].active));put(r,"dirty",bool(banks[0].dirty));return r;
@@ -140,7 +142,7 @@ private:
             auto name=archive.getProperty("name",{}).toString().trim().toStdString();require(!name.empty()&&name.size()<=31&&std::all_of(name.begin(),name.end(),[](auto c){return c>=32&&c<=126;}),"Invalid bank name");
             auto empty=std::find_if(current.begin()+1,current.end(),[](const auto& b){return !b.uid;});require(empty!=current.end(),"No free bank. Existing banks are never overwritten.");
             std::string copyName;for(int n=1;n<=8;++n){auto suffix=" COPY "+std::to_string(n);copyName=name.substr(0,31-suffix.size())+suffix;if(std::none_of(current.begin(),current.end(),[&](const auto& row){return row.uid&&row.name==copyName;}))break;copyName.clear();}require(!copyName.empty(),"No unique bank name");
-            auto before=directory(x);std::array<bool,10> checked{};for(auto& file:files)if(file){auto v=decode(*file,m);verify(x,[this]{return transaction();},v,m,&checked);}
+            auto before=directory(x);std::array<bool,9> checked{};for(auto& file:files)if(file){auto v=decode(*file,m);verify(x,[this]{return transaction();},v,m,&checked);}
             auto fresh=banks(x);auto now=directory(x);require(fresh[0].revision==current[0].revision&&!fresh[empty->index].uid&&now.library==before.library&&now.bank==before.bank,"Bank or module library changed. Refresh.");
             checkPorts();
             try{

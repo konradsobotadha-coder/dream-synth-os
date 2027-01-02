@@ -7,14 +7,14 @@ static unsigned windows,pixels,remaining,ink,rects,led,cream,partial;
 static void lcd_win(unsigned x,unsigned y,unsigned w,unsigned h){
     assert(x+w<=240&&y+h<=240&&!remaining);
     if(!windows)assert(x==12&&y==8&&w==216&&h==32);
-    else assert(x==12&&y==49+16*(windows-1)&&w==216&&h==(windows==9?6:16));
+    else assert(x==12&&y==43+16*(windows-1)&&w==216&&h==(windows==9?6:16));
     remaining=w*h;windows++;
 }
 static void lcd_px(uint16_t c){assert(remaining);remaining--;pixels++;ink+=c!=0;cream+=c==0xff7a;partial+=c==0x52a9||c==0xad34;}
 static void lcd_end(void){assert(!remaining);}
 static void lcd_rect(unsigned x,unsigned y,unsigned w,unsigned h,uint16_t c){assert(x+w<=240&&y+h<=240&&c);rects++;}
 static void leds_write(uint8_t n){led=n;}
-#include "dream_boot.h"
+#include <dream_boot.h>
 int main(void){
     dream_boot_logo();
     assert(windows==10&&pixels==216*32+SAS_LOGO_W*SAS_LOGO_H&&ink>10000&&rects==4);

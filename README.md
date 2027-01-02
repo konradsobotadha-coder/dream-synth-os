@@ -3,12 +3,12 @@
 Dream Synth OS / Saturday Audio Solutions (SAS) is an original guitar-driven synthesizer for M-VAVE BlackBox, with matching Windows VST3 and macOS Audio Unit plugins. It installs directly on BlackBox from stock through an independent firmware installer. The guitar DI itself supplies phase and articulation; the project does not convert playing into MIDI notes or include amplifier/cabinet processing in the Dream chain.
 
 ## Philosophy
-BlackBox is the design constraint, not a cut-down version of the plugin. The same six synthesis models, 33 controls, five processing stages and Dream presets are available on hardware and desktop. No exclusive Studio Mode, extra sonics, lossy conversion or companion program for preset synchronization. Larger-screen controls and bank/file organization are editing conveniences. Sound creation prioritizes expression, organic harmonic character, low latency and predictable stage behaviour.
+BlackBox is the design constraint, not a cut-down version of the plugin. The same six synthesis models, 31 controls, four processing stages and Dream presets are available on hardware and desktop. No exclusive Studio Mode, extra sonics, lossy conversion or companion program for preset synchronization. Larger-screen controls and bank/file organization are editing conveniences. Sound creation prioritizes expression, organic harmonic character, low latency and predictable stage behaviour.
 
 The six original models are Bowed Strings, Harmonic Synth, Velvet Reed, Broken Glass, Deep Resonance and Vintage Poly. SYN / FRZ / MOD / DLY / REV form the serial Dream chain. Adaptive dynamics, transient suppression, sustain and harmonic/body shaping are accessible via the existing shared sensitivity, Velvet, sustain, texture, balance, focus and shape controls. Beta adds controlled drift and wet-only tape character to the existing VINTAGE chorus switch, without new parameters or direct-path delay.
 
 ## Beta 1 — feature freeze
-- Retro LCD and English hardware menus. HOME shows current preset and real module states. Hold FX: engine choice; MOD+DLY: presets; FX+AMP: tuner; both footswitches: Freeze; HOME+FX: recovery.
+- Retro LCD and English hardware menus. HOME shows current preset and real module states. Hold FX: engine choice; MOD+DLY: presets; FX+AMP: tuner; hold both footswitches: tuner; left/right: previous/next preset; HOME+FX: recovery.
 - 90% maximum adaptive DSP admission budget, nominal clock and no speculative dual-engine crossfade. **Target <=1.4 ms end-to-end is unmeasured**; static RAM/code checks are not runtime DSP measurements.
 - Shared factory kit: ten modules and thirteen corresponding Dream presets. Old stock/legacy presets are not newly seeded as unsupported Dream sounds. Existing user libraries are preserved on migration.
 - Direct USB-MIDI read/write, bank selection, bank backup, restore to a **new bank only**, explicit confirmation and verified read-back.

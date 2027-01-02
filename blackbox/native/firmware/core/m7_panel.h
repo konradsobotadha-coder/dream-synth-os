@@ -299,7 +299,7 @@ static void prefs_decode(uint32_t word)
     preset_change=PRESET_FOOT_CONFIRM;
     keep_last_state=midi_clock_source=midi_thru=0;
     master_range=MASTER_RANGE_UNITY;
-    latency_override=LATENCY_PRESET;
+    latency_override=LATENCY_SAFE;
     if (prefs_tagged(word)) {
         latency_override=prefs_latency(word)>LATENCY_SAFE?LATENCY_SAFE:prefs_latency(word);
         // Zero in this field is the legacy setting, which migrates to unity.
@@ -1248,7 +1248,7 @@ static __attribute__((noinline,minsize)) void chain_panel_back(void)
 
 // A manual assignment takes precedence over the native category.
 static int assigned_slot(unsigned key){(void)key;return -1;}
-static unsigned dream_key_kind(unsigned key){static const uint8_t kinds[]={1,1,3,4,5,2};return key<6?kinds[key]:0;}
+static unsigned dream_key_kind(unsigned key){static const uint8_t kinds[]={1,1,2,3,4,0};return key<6?kinds[key]:0;}
 static int shortcut_match(unsigned slot,unsigned key){return fx_live.slot[slot] && dream_slot_kind(fx_u32(fx_live.slot[slot]->image+12))==dream_key_kind(key);}
 static unsigned shortcut_slot(unsigned key){for(unsigned i=0;i<FX_SLOTS;++i)if(shortcut_match(i,key))return i;return FX_SLOTS;}
 
@@ -1358,6 +1358,33 @@ static void replace_from_chain(unsigned slot)
     quick_replace_open(slot,BUTTON_NONE,1);
 }
 
+// A single PARA menu provides every essential action without the top keys.
+static void dream_menu_open(void)
+{
+    live_mode=1;panel_home();page=DREAM_MENU;dream_menu_cursor=0;panel_dirty=1;
+}
+static void dream_menu_apply(void)
+{
+    switch(dream_menu_cursor){
+    case 0: live_bank_open();break;
+    case 1: llp_panel_open();break;
+    case 2: panel_shortcut(0);break;
+    case 3: {
+        unsigned slot=shortcut_slot(0);
+        if(slot<FX_SLOTS)quick_replace_open(slot,0,0);
+        else {shortcut_open(0,slot);if(page==DIRECT_VIEW)direct_library(DIRECT_ADD);}
+        break;
+    }
+    case 4: panel_shortcut(2);break;
+    case 5: panel_shortcut(3);break;
+    case 6: panel_shortcut(4);break;
+    case 7: panel_open_tuner();break;
+    case 8: tempo_mode_toggle();break;
+    case 9: panel_home();in_setup=1;setup_group=PRESET_GROUP;page=SETTINGS_HUB;service=SETUP_SERVICE;break;
+    default: panel_home();break;
+    }
+    panel_dirty=1;
+}
 static void shortcut_hold(unsigned key,unsigned slot)
 {
     if (slot<FX_SLOTS && fx_live.slot[slot]) {
@@ -1369,6 +1396,7 @@ static void shortcut_hold(unsigned key,unsigned slot)
 // MOD defers its standalone action until release so it can still act as Shift.
 static __attribute__((noinline,minsize)) void shortcut_gesture(unsigned key,int down,int released,uint32_t duration)
 {
+    if(key==5){if(released){panel_home();in_setup=1;setup_group=PRESET_GROUP;page=SETTINGS_HUB;service=SETUP_SERVICE;panel_dirty=1;}return;}
     // A second panel key supersedes the first. Chords have already been
     // claimed by the special handlers before arriving here.
     static unsigned epoch;

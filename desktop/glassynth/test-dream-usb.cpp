@@ -11,8 +11,8 @@ Bytes load(const std::string& p){std::ifstream f(p,std::ios::binary);return Byte
 int main(int argc,char** argv){
  try{
   require(argc==2,"Usage: module-dir");Modules m;
-  const std::array<const char*,10> names{"bowed-pad","bowed-harmonic","velvet-reed","broken-glass","deep-resonance","vintage-poly","bowed-freeze","bowed-chorus","bowed-delay","bowed-reverb"};
-  for(int i=0;i<10;++i)m[i]=load(std::string(argv[1])+"/"+names[i]+".llfx");
+  const std::array<const char*,9> names{"bowed-pad","bowed-harmonic","velvet-reed","broken-glass","deep-resonance","vintage-poly","bowed-chorus","bowed-delay","bowed-reverb"};
+  for(int i=0;i<9;++i)m[i]=load(std::string(argv[1])+"/"+names[i]+".llfx");
   for(auto& row:fixtures){auto v=row.first;auto b=hex(row.second);
    require(encode(v,"TEST",m)==b,"Native encoder differs from JS reference");require(decode(b,m)==v,"Native decoder differs from reference");b[60]^=1;bool rejected=false;try{decode(b,m);}catch(...){rejected=true;}require(rejected,"Bad CRC accepted");}
   // Response framing: ignore stale token, bad checksum; reject device errors.
@@ -24,7 +24,7 @@ int main(int argc,char** argv){
   // Exercise actual module directory pagination and resource chunks. Each
   // resource transfer has its own token, stable through every chunk.
   int transactions=0;bool corrupt=false;
-  Exchange catalog=[&](uint8_t op,uint16_t pos,const Bytes&){require(op==5&&pos<=10,"Catalog request");Bytes b;for(size_t i=pos;i<std::min<size_t>(10,pos+4);++i){Bytes row(33);set(row,0,ids[i]);set(row,4,get(m[i],16));set(row,8,uint32_t(100+i));append(b,row);}return b;};
+  Exchange catalog=[&](uint8_t op,uint16_t pos,const Bytes&){require(op==5&&pos<=9,"Catalog request");Bytes b;for(size_t i=pos;i<std::min<size_t>(9,pos+4);++i){Bytes row(33);set(row,0,ids[i]);set(row,4,get(m[i],16));set(row,8,uint32_t(100+i));append(b,row);}return b;};
   auto factory=[&]()->Exchange{++transactions;return [&,chosen=-1,offset=size_t(0)](uint8_t op,uint16_t pos,const Bytes& key) mutable {
       require(op==44&&key.size()==9&&key[0]==0&&pos==offset,"Resource transaction order");
       auto id=get(key,1);auto it=std::find(ids.begin(),ids.end(),id);require(it!=ids.end(),"Resource ID");int i=int(it-ids.begin());
@@ -34,7 +34,7 @@ int main(int argc,char** argv){
       if(corrupt&&pos==0)b[2]^=1;
       return b;
   };};
-  verify(catalog,factory,fixtures[0].first,m);require(transactions==5,"Five module transactions");
+  verify(catalog,factory,fixtures[0].first,m);require(transactions==4,"Four module transactions");
   corrupt=true;bool bad=false;try{verify(catalog,factory,fixtures[0].first,m);}catch(...){bad=true;}require(bad,"Corrupt module accepted");
   int stateCalls=0;bool changed=false;
   Exchange dir=[&](uint8_t op,uint16_t pos,const Bytes& req){if(op==35){Bytes b(117);set(b,0,42+(changed&&stateCalls++>0));set(b,4,123);return b;}require(op==37&&pos==256&&get(req,0)==42,"Directory request");Bytes b(37);b[0]=40;b[1]=0;b[2]='X';b[19]=1;return b;};

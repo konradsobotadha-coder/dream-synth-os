@@ -26,7 +26,7 @@ jobs:
           mkdir -p compute/desktop/glassynth
           cp desktop/glassynth/test-bowed.c desktop/glassynth/test-bowed-tone.c desktop/glassynth/test-bowed-envelope.c desktop/glassynth/test-bowed-stress.c desktop/glassynth/test-bowed-extended.c compute/desktop/glassynth/
           cd compute
-          for mod in pad chorus reverb harmonic delay freeze; do
+          for mod in pad chorus reverb harmonic delay; do
             cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx -Dllfx_process=${mod}_process -c modules/pedal-effects/bowed-$mod.c -o /tmp/bowed-$mod.o
           done
           cc -std=c11 -O2 -Wall -Wextra -Werror -I sdk/llfx desktop/glassynth/test-bowed.c /tmp/bowed-{pad,chorus,reverb,harmonic,delay}.o -lm -o /tmp/test-bowed
@@ -49,14 +49,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/dream-native-diagnostics
-          for mod in pad harmonic chorus delay reverb freeze; do
+          for mod in pad harmonic chorus delay reverb; do
             obj="/tmp/dream-native-diagnostics/bowed-$mod.o"
             "$JIELI_TOOLCHAIN/pi32v2/bin/clang" -target pi32v2 -mcpu=r3 -mfprev1 -Os -ffreestanding -fno-builtin -Wall -Werror -fno-jump-tables -I sdk/llfx -DLLFX_DYNAMIC_LATENCY=0 -DLLFX_SAMPLE_RATE=48000 -c "modules/pedal-effects/bowed-$mod.c" -o "$obj"
             echo "=== $mod sections and relocations ==="
             readelf -SWr "$obj"
             readelf -sW "$obj"
           done
-      - run: make build/modules/pedal-effects/bowed-pad.llfx build/modules/pedal-effects/bowed-chorus.llfx build/modules/pedal-effects/bowed-reverb.llfx build/modules/pedal-effects/bowed-harmonic.llfx build/modules/pedal-effects/bowed-delay.llfx build/modules/pedal-effects/bowed-freeze.llfx
+      - run: make build/modules/pedal-effects/bowed-pad.llfx build/modules/pedal-effects/bowed-chorus.llfx build/modules/pedal-effects/bowed-reverb.llfx build/modules/pedal-effects/bowed-harmonic.llfx build/modules/pedal-effects/bowed-delay.llfx
         working-directory: compute
       - uses: actions/upload-artifact@v4
         with:

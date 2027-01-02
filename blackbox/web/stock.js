@@ -426,7 +426,7 @@ async function restoreBackup({selected,updater,file,progress,image,checksum,stat
   if (layoutResume || factory || (!connected && version!==native)) {
     check(snapshot.layout!=="LIB6","Restore on the same native LIB6 profile.");
     check(snapshot.layout!=="LIB5","Clean Install the native LIB5 firmware before restoring this backup.");
-    check(snapshot.jedec && snapshot.expanded && !snapshot.staged,"Select a direct COMPUTE LIB4 .compute-device archive.");
+    check(snapshot.jedec && snapshot.expanded && !snapshot.staged,"Select a direct LIB4 .compute-device archive.");
     return restore({selected,updater,file,progress,state,backup,version,snapshot,captured:current});
   }
   const id=connected ? selected.id.text : currentService(snapshot.layout==="LIB6" ? down6[+(version===23)] : nativeStart(snapshot.raw)===0x6000 ?
@@ -803,7 +803,7 @@ async function checkWorkingSound(selected,previous) {
 
 async function prepareUpgrade(updater,selected,build,folder,progress,ufw,id,confirm,log) {
   const info=selected.firmwareInfo, state={};
-  const base="COMPUTE-"+Date.now()+"-"+crypto.randomUUID().slice(0,8);
+  const base="Dream-Synth-OS-"+Date.now()+"-"+crypto.randomUUID().slice(0,8);
   const file=ext=>folder.getFileHandle(base+"."+ext,{create:true});
   let service,source,live,verified=false,operation="source identity";
   const stage=(pct,label,op)=>{ operation=op; log(label+" "+op); progress(pct,label); };
@@ -880,7 +880,7 @@ async function prepareUpgrade(updater,selected,build,folder,progress,ufw,id,conf
     if (preview.missing.length) log("Preserved preset references to absent modules: "+preview.missing.join(", "));
     operation="Migration manifest readback";
     await saveManifest(folder,base,source,preview,build,save);
-    check(await confirm(progress,"Update to COMPUTE "+build.version+"? Full backup verified. All "+preview.logical.banks.length+
+    check(await confirm(progress,"Update to "+(build.displayLabel||build.version)+"? Full backup verified. All "+preview.logical.banks.length+
       " banks and "+preview.logical.files.size+" resources will be kept. Keep USB connected and save this folder for Resume."),
       "Update cancelled.");
     if (!service) await start();
@@ -891,7 +891,7 @@ async function prepareUpgrade(updater,selected,build,folder,progress,ufw,id,conf
     return {service,plan};
   } catch (error) {
     const next=service || state.starting ? "Reconnect. Before writing, choose Return to current firmware and retry." :
-      "No firmware written. Reconnect and retry Install COMPUTE.";
+      "No firmware written. Reconnect and retry Install Dream Synth OS.";
     throw Error(operation+" · "+operationError(error)+" Verified backup: "+(verified ? "yes" : "no")+". "+next);
   }
 }
@@ -925,10 +925,10 @@ async function installTransition(updater,selected,build,folder,progress,serviceF
       check(answer && /^[1-8]$/.test(answer) && banks[Number(answer)-1],"Bank selection cancelled.");
       chosen=banks[Number(answer)-1].uid;
     }
-    const base="COMPUTE-"+Date.now()+"-"+crypto.randomUUID().slice(0,8);
+    const base="Dream-Synth-OS-"+Date.now()+"-"+crypto.randomUUID().slice(0,8);
     plan=await transitionPlan(source,source,ufw,build,chosen);
     await saveTransition(folder,base,source,plan,build,save);
-    check(await confirm(progress,"Update to COMPUTE "+build.version+"? Device backup, library and "+
+    check(await confirm(progress,"Update to "+(build.displayLabel||build.version)+"? Device backup, library and "+
       banks.length+" bank file(s) verified. "+(banks.length>1 ? "Only "+banks.find(b=>b.uid===chosen).name+
       " will remain on the pedal. " : "")+"Use a charged battery and a stable USB connection. Keep the backup folder for Resume. Continue?"),"Migration cancelled.");
     service=await startService(updater,{...selected,route:"nor"},ufw,progress,state,id);
@@ -947,14 +947,14 @@ async function installTransition(updater,selected,build,folder,progress,serviceF
         return current;
       }));
     log("Verified backup for Resume · "+build.version+" · Build "+build.build);
-    check(await confirm(progress,"Resume installation of COMPUTE "+build.version+"? Keep USB connected."),"Resume cancelled.");
+    check(await confirm(progress,"Resume installation of "+(build.displayLabel||build.version)+"? Keep USB connected."),"Resume cancelled.");
   }
   const next=handoff(updater,service),link=await selectedLink(service);
   try {
     check(await capabilities(link,service.id)==="writer","Migration service changed.");
-    progress(40,"Updating COMPUTE…");
+    progress(40,"Updating Dream Synth OS…");
     const result=await updater.write({link,id:service.id},plan.transfer,(_,n)=>
-      progress(40+Math.min(51,n*51/3798),n<2400?"Updating COMPUTE…":"Restoring user data…"));
+      progress(40+Math.min(51,n*51/3798),n<2400?"Updating Dream Synth OS…":"Restoring user data…"));
     check(result.finished,result.refused ? "RAM writer "+result.refused+" · "+(errors[result.refused] || "Transfer refused") : "Migration interrupted.");
   } catch(error) {
     throw Error("RAM writer · "+operationError(error)+" Reconnect and resume using the original verified backup folder.");
@@ -1025,7 +1025,7 @@ export async function installUnified(updater,selected,build,folder,progress,rese
   let id=connected ? selected.id.text : currentService(factory ? (direct6 ? lib6Factory : packed ? lib5Factory : nativeFactory) : writerFor(modernHint(selected.id)));
   let ufw;
   const state={service:connected ? selected : null};
-  const base="COMPUTE-"+Date.now()+"-"+crypto.randomUUID().slice(0,8);
+  const base="Dream-Synth-OS-"+Date.now()+"-"+crypto.randomUUID().slice(0,8);
   const file=ext=>folder.getFileHandle(base+"."+ext,{create:true});
   const direct=route==="nor";
   const saveCopy=folder && !resumeFromBackup;

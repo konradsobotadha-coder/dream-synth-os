@@ -30,7 +30,7 @@ static void dream_boot_logo(void)
     static const uint16_t sas_cream[4]={BLK,0x52a9,0xad34,0xff7a};
     for(unsigned row=0;row<SAS_LOGO_H;row+=16){
         unsigned h=SAS_LOGO_H-row<16?SAS_LOGO_H-row:16;
-        lcd_win((240-SAS_LOGO_W)/2,49+row,SAS_LOGO_W,h);
+        lcd_win((240-SAS_LOGO_W)/2,43+row,SAS_LOGO_W,h);
         for(unsigned y=row;y<row+h;++y)for(unsigned x=0;x<SAS_LOGO_W;++x)
             lcd_px(sas_cream[sas_logo_pixel(x,y)]);
         lcd_end();

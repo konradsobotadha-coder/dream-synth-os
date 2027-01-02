@@ -462,7 +462,12 @@ static __attribute__((minsize)) DmaDecision plan_graph_for(const FxSetup *graph,
 #endif
         if (pinned >= 0 && i != pinned) continue;
         unsigned frames = modes[i].frames;
-        if(frames>16)continue; // Dream Live: never enlarge beyond 16 frames.
+        // Normal Dream playback stays at 8/16. An ownership/timing fault
+        // may admit 32/64 only through the same measured resource/90% checks.
+        // Keep a recovered graph viable on later edits and USB pinning.
+        if(frames>64 || (frames>16 && transition!=DMA_PRESSURE &&
+            minimum_frames<=16 && !(active_mode>=0 && modes[active_mode].frames>16 &&
+            transition!=DMA_RECOVER) && pinned!=i))continue;
 #if DMA_EVIDENCE
         ev->reason=frames<declared ? EV_MINIMUM : frames<minimum_frames ? EV_FLOOR : EV_WORKER_MAX;
 #endif
@@ -1525,7 +1530,7 @@ static __attribute__((noinline,minsize)) void adaptive_service(void)
         // a different size for a bad pointer, active bank or driver failure.
         if (resume_pressure) {
             resume_pressure=0;
-            if (fixed_mode<0 && resume_rounds<RESUME_ROUNDS)
+            if (fixed_mode<0 && resume_rounds<=RESUME_ROUNDS)
                 commit_latency(&fx_live,&guitar_route,fixed_mode,dsp_limit,DMA_PRESSURE);
         }
 #endif

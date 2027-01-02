@@ -5,7 +5,6 @@
 #include "../../modules/pedal-effects/dream-hybrid.h"
 #define BFX_MAX_RATE 192000
 #include "../../modules/pedal-effects/bowed-fx.h"
-#include "../../modules/pedal-effects/bowed-freeze.h"
 #include "../../modules/pedal-effects/bowed-params.h"
 #include <array>
 #include <cmath>
@@ -13,9 +12,9 @@
 #include "presets.generated.h"
 static const char* const programNames[BP_TOTAL_PROGRAMS]={"Dream Police Lead","Dream Police Rhythm","Candy Lead","Harmonic Synth","Bowed Swell Pad","Body Strings","Glass Strings","Reed Synth","Velvet Pad","Velvet Reed","Broken Glass","Deep Resonance","Vintage Poly"};
 static const char* const modelNames[BP_MODEL_COUNT]={"BOWED STRINGS","HARMONIC SYNTH","VELVET REED","BROKEN GLASS","DEEP RESONANCE","VINTAGE POLY"};
-static const char* const bp_names[BP_COUNT]={"Mix","Texture","Overtone","Tone","Sweep","Attack","Release","Level","Resonance","Chorus On","Chorus Mix","Chorus Rate","Chorus Depth","Reverb On","Reverb Mix","Reverb Decay","Reverb Damp","Synth Mode","Delay On","Delay Mix","Delay Time","Delay Feedback","Sensitivity","Velvet Attack","Harmonic Balance","Legato","Sustain","Low-End Focus","Body Resonance","Harmonic Shape","Vintage Chorus","Freeze Hold","Freeze Mix"};
-static const char* const bp_ids[BP_COUNT]={"mix","drive","octave","tone","sweep","attack","release","level","resonance","chorus_on","chorus_mix","chorus_rate","chorus_depth","reverb_on","reverb_mix","reverb_decay","reverb_damp","synth_mode","delay_on","delay_mix","delay_time","delay_feedback","sensitivity","velvet","harmonic_balance","legato","sustain","low_focus","body_resonance","harmonic_shape","vintage_chorus","freeze_hold","freeze_mix"};
-static int bp_max(int i){if(i==BP_MODE)return BP_MODEL_COUNT-1;if(i==BP_BODY)return 4;if(i==BP_SHAPE)return 63;return i==BP_CH_ON||i==BP_RV_ON||i==BP_MODE||i==BP_DL_ON||i==BP_LEGATO||i==BP_VINTAGE||i==BP_FREEZE_ON?1:100;}
+static const char* const bp_names[BP_COUNT]={"Mix","Texture","Overtone","Tone","Sweep","Attack","Release","Level","Resonance","Chorus On","Chorus Mix","Chorus Rate","Chorus Depth","Reverb On","Reverb Mix","Reverb Decay","Reverb Damp","Synth Mode","Delay On","Delay Mix","Delay Time","Delay Feedback","Sensitivity","Velvet Attack","Harmonic Balance","Legato","Sustain","Low-End Focus","Body Resonance","Harmonic Shape","Vintage Chorus"};
+static const char* const bp_ids[BP_COUNT]={"mix","drive","octave","tone","sweep","attack","release","level","resonance","chorus_on","chorus_mix","chorus_rate","chorus_depth","reverb_on","reverb_mix","reverb_decay","reverb_damp","synth_mode","delay_on","delay_mix","delay_time","delay_feedback","sensitivity","velvet","harmonic_balance","legato","sustain","low_focus","body_resonance","harmonic_shape","vintage_chorus"};
+static int bp_max(int i){if(i==BP_MODE)return BP_MODEL_COUNT-1;if(i==BP_BODY)return 4;if(i==BP_SHAPE)return 63;return i==BP_CH_ON||i==BP_RV_ON||i==BP_MODE||i==BP_DL_ON||i==BP_LEGATO||i==BP_VINTAGE?1:100;}
 #include <atomic>
 #include <algorithm>
 #include "PanelModel.h"
@@ -33,7 +32,7 @@ public:
         engineModel=new juce::AudioParameterInt(juce::ParameterID("engine_model",1),"Extended Engine",0,4,0);addParameter(engineModel);
     }
     const juce::String getName() const override { return "Dream Synth"; }
-    void prepareToPlay(double sr,int) override { rate=(float)(std::isfinite(sr)&&sr>=8000.0?sr:48000.0); state={}; harmonic={}; hybrid={}; lastMode=-1;modeFade=1.f;{PresetLatch<BP_COUNT>::Snapshot initial{};for(int i=0;i<BP_COUNT;++i)initial[i]=uint8_t(value(i));presetLatch.reset(initial);} chorus={}; delay={}; reverb={}; freeze.rate=0.f; resetFreeze.store(false); setLatencySamples(0); inputPeak.store(0); outputPeak.store(0); }
+    void prepareToPlay(double sr,int) override { rate=(float)(std::isfinite(sr)&&sr>=8000.0?sr:48000.0); state={}; harmonic={}; hybrid={}; lastMode=-1;modeFade=1.f;{PresetLatch<BP_COUNT>::Snapshot initial{};for(int i=0;i<BP_COUNT;++i)initial[i]=uint8_t(value(i));presetLatch.reset(initial);} chorus={}; delay={}; reverb={}; setLatencySamples(0); inputPeak.store(0); outputPeak.store(0); }
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();
@@ -45,7 +44,6 @@ public:
         const auto& snapshot=presetLatch.capture([this](std::size_t i){return uint8_t(value(int(i)));});const auto* values=snapshot.data();
         uint8_t synth[SX_COUNT],wet[SX_COUNT];bp_synth_values(values,synth);dh_params(synth,wet);
         uint8_t chorusParams[BC_COUNT];bp_chorus_values(values,chorusParams);
-        if(resetFreeze.exchange(false))freeze.rate=0.f;
         const int mode=values[BP_MODE];
         if(lastMode<0){lastMode=mode;std::copy_n(synth,SX_COUNT,activeSynth.begin());std::copy_n(wet,SX_COUNT,activeWet.begin());}
         if(lastMode==mode){std::copy_n(synth,SX_COUNT,activeSynth.begin());std::copy_n(wet,SX_COUNT,activeWet.begin());}const float fadeStep=1.f/(rate*.004f);
@@ -70,7 +68,6 @@ public:
             };
             float l=sample(0,x)*modeFade;
             float r=in>1?sample(1,y)*modeFade:l;
-            bow_freeze(&freeze,&l,&r,values+BP_FREEZE_ON,rate);
             bow_chorus(&chorus,&l,&r,chorusParams,rate);
             bow_delay(&delay,&l,&r,values+BP_DL_ON,rate);
             bow_reverb(&reverb,&l,&r,values+BP_RV_ON,rate);
@@ -84,7 +81,7 @@ public:
     bool acceptsMidi() const override {return false;}
     bool producesMidi() const override {return false;}
     bool isMidiEffect() const override {return false;}
-    double getTailLengthSeconds() const override {return params[BP_FREEZE_ON]->get()?3600.:45.;}
+    double getTailLengthSeconds() const override {return 45.;}
     int getNumPrograms() override {return BP_TOTAL_PROGRAMS;}
     int getCurrentProgram() override {return program.load();}
     void setCurrentProgram(int p) override {if(p<0||p>=BP_TOTAL_PROGRAMS)return; PresetLatch<BP_COUNT>::Write guard(presetLatch);program.store(p); for(int i=0;i<BP_COUNT;i++) setParam(i,bp_program_values(p)[i]);}
@@ -106,7 +103,7 @@ public:
         params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)v));
     }
     juce::String exportJson() const {
-        auto* obj=new juce::DynamicObject(); obj->setProperty("format",value(BP_MODE)>1?"DreamSynth-7":"DreamSynth-6"); obj->setProperty("module","42575044"); obj->setProperty("program",program.load());
+        auto* obj=new juce::DynamicObject(); obj->setProperty("format","DreamSynth-8"); obj->setProperty("module","42575044"); obj->setProperty("program",program.load());
         juce::Array<juce::var> arr; for(int i=0;i<BP_COUNT;i++)arr.add(value(i)); obj->setProperty("values",arr);
         return juce::JSON::toString(juce::var(obj));
     }
@@ -116,20 +113,19 @@ public:
         const auto format=o->getProperty("format").toString();
         const auto module=o->getProperty("module").toString();
         const bool legacy=format=="Glassynth-1", old=format=="DreamSynth-2", bowed3=format=="DreamBowed-3", bowed4=format=="DreamSynth-4", bowed5=format=="DreamSynth-5";
-        if((legacy||old)?module!="4753594e":((!bowed3&&!bowed4&&!bowed5&&format!="DreamSynth-6"&&format!="DreamSynth-7")||module!="42575044"))return false;
+        if((legacy||old)?module!="4753594e":((!bowed3&&!bowed4&&!bowed5&&format!="DreamSynth-6"&&format!="DreamSynth-7"&&format!="DreamSynth-8")||module!="42575044"))return false;
         const auto values=o->getProperty("values"); auto* arr=values.getArray();
-        const int count=legacy?8:old?(int)GS_COUNT:bowed3?(int)BP_MODE:bowed4?(int)BP_DL_ON:bowed5?(int)BP_FOCUS:(int)BP_COUNT;
+        const int count=legacy?8:old?(int)GS_COUNT:bowed3?(int)BP_MODE:bowed4?(int)BP_DL_ON:bowed5?(int)BP_FOCUS:(format=="DreamSynth-6"||format=="DreamSynth-7")?33:(int)BP_COUNT;
         if(!arr||arr->size()!=count)return false;
-        for(int i=0;i<count;i++)if(!(*arr)[i].isInt()||(int)(*arr)[i]<0||(int)(*arr)[i]>(i==BP_MODE&&format!="DreamSynth-7"?1:bp_max(i)))return false;
+        for(int i=0;i<std::min(count,(int)BP_COUNT);i++)if(!(*arr)[i].isInt()||(int)(*arr)[i]<0||(int)(*arr)[i]>(i==BP_MODE&&format!="DreamSynth-7"&&format!="DreamSynth-8"?1:bp_max(i)))return false;
         PresetLatch<BP_COUNT>::Write guard(presetLatch);
-        for(int i=0;i<count;i++)setParam(i,(int)(*arr)[i]);
+        for(int i=0;i<std::min(count,(int)BP_COUNT);i++)setParam(i,(int)(*arr)[i]);
         if(legacy)setParam(GS_RESONANCE,bp_program_values(0)[GS_RESONANCE]);
         if(legacy||old){for(int i=GS_COUNT;i<BP_COUNT;i++)setParam(i,(i==BP_CH_ON||i==BP_RV_ON)?0:bp_program_values(0)[i]);}
         if(bowed3)setParam(BP_MODE,BP_BOWED);
         if(count<BP_FOCUS){for(int i=BP_DL_ON;i<BP_FOCUS;i++)setParam(i,bp_program_values(0)[i]);setParam(BP_DL_ON,0);}
         if(legacy||old)setParam(BP_MODE,BP_HARMONIC);
         if(count<BP_COUNT)for(int i=BP_FOCUS;i<BP_COUNT;++i)setParam(i,bp_program_values(0)[i]);
-        resetFreeze.store(true);
         auto hint=o->getProperty("program");
         int selected=hint.isInt()&&(int)hint>=0&&(int)hint<BP_TOTAL_PROGRAMS?(int)hint:0;
         for(int p=0;p<BP_TOTAL_PROGRAMS;p++) {
@@ -154,7 +150,7 @@ private:
     }
     std::atomic<float> inputPeak{0.f},outputPeak{0.f};
     PresetLatch<BP_COUNT> presetLatch;std::array<uint8_t,SX_COUNT> activeSynth{},activeWet{};
-    std::array<BowState,2> state{}; std::array<HarmonicState,2> harmonic{}; std::array<DreamHybrid,2> hybrid{}; juce::AudioParameterInt* engineModel=nullptr;float modeFade=1.f; BowChorus chorus{}; BowDelay delay{}; BowReverb reverb{}; BowFreeze freeze{}; std::atomic<bool> resetFreeze{false}; std::array<juce::AudioParameterInt*,BP_COUNT> params{}; float rate=48000.f; int lastMode=-1; std::atomic<int> program{0};
+    std::array<BowState,2> state{}; std::array<HarmonicState,2> harmonic{}; std::array<DreamHybrid,2> hybrid{}; juce::AudioParameterInt* engineModel=nullptr;float modeFade=1.f; BowChorus chorus{}; BowDelay delay{}; BowReverb reverb{}; std::array<juce::AudioParameterInt*,BP_COUNT> params{}; float rate=48000.f; int lastMode=-1; std::atomic<int> program{0};
 };
 
 namespace {
@@ -240,7 +236,7 @@ public:
             }
             refreshRows();repaint();
         };
-        for(auto* b:{&paraPush,&prev,&next,&importButton,&exportButton,&syncButton,&holdButton})addAndMakeVisible(*b);
+        for(auto* b:{&paraPush,&prev,&next,&importButton,&exportButton,&syncButton})addAndMakeVisible(*b);
         syncButton.setButtonText("SYNC USB");syncButton.setTooltip("Connect directly to BlackBox USB MIDI");syncButton.onClick=[this]{if(haveDevice()){bridge.disconnect();invalidateDevice();bridgeMessage("USB disconnected");updateSyncControls();}else refreshDeviceSlots();};
         for(auto* b:{&deviceRefresh,&deviceRead,&deviceSend,&bankSelect,&backupBank,&restoreBank})addAndMakeVisible(*b);
         addAndMakeVisible(deviceSlots);addAndMakeVisible(deviceStatus);addAndMakeVisible(bankBox);bankBox.setTextWhenNothingSelected("Select bank");bankBox.onChange=[this]{bankArmed=false;cancelConfirmation();updateSyncControls();};bankSelect.onClick=[this]{requestBank();};backupBank.onClick=[this]{requestBackup();};restoreBank.onClick=[this]{requestRestore();};addAndMakeVisible(midiIn);addAndMakeVisible(midiOut);
@@ -279,8 +275,6 @@ public:
             a.onValueChange=[this,i,param]{editParam(param,(int)advancedSliders[i].getValue(),advancedGestures[i]);};
             addAndMakeVisible(a);
         }
-        holdButton.setClickingTogglesState(true);
-        holdButton.onClick=[this]{int gesture=-1;editParam(BP_FREEZE_ON,holdButton.getToggleState()?1:0,gesture);};
         paraPush.onClick=[this]{
             if(model.page==panel::Home){load(model.pending);return;}
             if(model.canEdit()){finishGesture(paraGesture);model.push();syncPara();refreshRows();repaint();}
@@ -300,7 +294,7 @@ public:
         g.setColour(body);g.fillRoundedRectangle(8.f,8.f,1174.f,728.f,12.f);
         g.setColour(edge);g.drawRoundedRectangle(8.f,8.f,1174.f,728.f,12.f,1.f);
         drawLogo(g,26,23,3);
-        write(g,"0.9.0-BETA.1",244,25,145,24,12.f,muted);
+        write(g,"0.9.2 BETA",244,25,145,24,12.f,muted);
         if(sasLogo) sasLogo->drawWithin(g,juce::Rectangle<float>((float)vintage::sasX(920),(float)vintage::sasTop,(float)vintage::sasWidth,(float)vintage::sasHeight),juce::RectanglePlacement::centred,.9f);
         g.setColour(edge);g.drawHorizontalLine(64,24,896);
         g.setColour(black);g.fillRoundedRectangle(173.f,79.f,574.f,264.f,10.f);
@@ -315,12 +309,12 @@ public:
             write(g,modelNames[processor.value(BP_MODE)],198,128,524,22,16.f,ink,true);
             g.setColour(ink);g.fillRect(198,154,524,39);
             write(g,(presetName.getText().isNotEmpty()?presetName.getText():juce::String(programNames[active])).toUpperCase(),206,155,508,37,29.f,lcd,true);
-            const char* blocks[]={"SYN","FRZ","MOD","DLY","REV"};
-            for(int i=0;i<5;i++){
-                const int x=198+i*106;
-                const bool enabled=i==0||(i==1&&processor.parameter(BP_FREEZE_ON).get())||(i==2&&processor.parameter(BP_CH_ON).get())||(i==3&&processor.parameter(BP_DL_ON).get())||(i==4&&processor.parameter(BP_RV_ON).get());
-                g.setColour(enabled?ink:lcdTrack);g.fillRoundedRectangle((float)x,201.f,100.f,33.f,3.f);
-                write(g,juce::String(blocks[i])+(enabled?" ON":" OFF"),x,201,100,33,13.f,enabled?lcd:ink,true,juce::Justification::centred);
+            const char* blocks[]={"SYN","MOD","DLY","REV"};
+            for(int i=0;i<4;i++){
+                const int x=198+i*132;
+                const bool enabled=i==0||(i==1&&processor.parameter(BP_CH_ON).get())||(i==2&&processor.parameter(BP_DL_ON).get())||(i==3&&processor.parameter(BP_RV_ON).get());
+                g.setColour(enabled?ink:lcdTrack);g.fillRoundedRectangle((float)x,201.f,126.f,33.f,3.f);
+                write(g,juce::String(blocks[i])+(enabled?" ON":" OFF"),x,201,126,33,13.f,enabled?lcd:ink,true,juce::Justification::centred);
             }
             meter(g,"IN",heldInput,244);meter(g,"OUT",heldOutput,266);
             write(g,juce::String("SELECT: ")+programNames[model.pending],198,288,524,18,14.f,ink);
@@ -351,7 +345,6 @@ public:
         g.setColour(lcd);g.strokePath(envelope,juce::PathStrokeType(2.f));
         write(g,"ATTACK / RELEASE",42,656,298,16,10.f,muted);
         for(int i=0;i<advancedCount;i++)write(g,advancedLabels[i],365,476+i*27,164,26,12.f,white,true);
-        write(g,"FREEZE / HOLD",365,476+advancedCount*27,164,26,12.f,white,true);
         g.setColour(edge);g.drawVerticalLine(916,72,722);
         write(g,"PRESET LIBRARY",934,90,230,25,17.f,white,true,juce::Justification::centred);
         write(g,"Local presets",934,120,230,24,12.f,muted,false,juce::Justification::centred);
@@ -363,10 +356,9 @@ public:
         paraPush.setBounds(779,270,99,32);
         importButton.setBounds(584,23,94,30);exportButton.setBounds(686,23,94,30);syncButton.setBounds(788,23,106,30);
         for(int i=0;i<7;i++)tabs[i].setBounds(25+i*125,351,120,42);
-        for(int i=7;i<panel::pageCount;i++)tabs[i].setBounds(244+(i-7)*145,421,140,34);
+        for(int i=7;i<panel::pageCount;i++)tabs[i].setBounds(315+(i-7)*145,421,140,34);
         for(int i=0;i<4;i++){rowButtons[i].setBounds(198,132+i*42,170,34);rowSliders[i].setBounds(378,132+i*42,344,34);}
         for(int i=0;i<advancedCount;i++)advancedSliders[i].setBounds(529,476+i*27,348,26);
-        holdButton.setBounds(529,476+advancedCount*27,348,25);
         prev.setBounds(25,690,178,34);next.setBounds(717,690,178,34);status.setBounds(216,690,489,34);
         presetName.setBounds(934,155,230,32);savedPresets.setBounds(934,197,230,32);saveLocal.setBounds(934,240,112,34);loadLocal.setBounds(1052,240,112,34);newLocal.setBounds(934,282,230,32);
         midiIn.setBounds(934,362,230,27);midiOut.setBounds(934,394,230,27);deviceRefresh.setBounds(934,426,112,29);bankSelect.setBounds(1052,426,112,29);bankBox.setBounds(934,460,230,27);deviceSlots.setBounds(934,491,230,27);deviceRead.setBounds(934,523,230,29);deviceSend.setBounds(934,557,230,30);backupBank.setBounds(934,592,112,29);restoreBank.setBounds(1052,592,112,29);deviceStatus.setBounds(934,625,230,38);
@@ -453,7 +445,7 @@ private:
             if(!rowSliders[i].isMouseButtonDown()){
                 if(rowSliders[i].getMaximum()!=bp_max(param))rowSliders[i].setRange(0,bp_max(param),1);
                 if(param==BP_MODE)rowSliders[i].textFromValueFunction=[](double v){return juce::String(modelNames[juce::jlimit(0,BP_MODEL_COUNT-1,(int)v)]);};
-                else if(param==BP_CH_ON||param==BP_RV_ON||param==BP_DL_ON||param==BP_LEGATO||param==BP_VINTAGE||param==BP_FREEZE_ON)rowSliders[i].textFromValueFunction=[](double v){return juce::String(v>=.5?"ON":"OFF");};
+                else if(param==BP_CH_ON||param==BP_RV_ON||param==BP_DL_ON||param==BP_LEGATO||param==BP_VINTAGE)rowSliders[i].textFromValueFunction=[](double v){return juce::String(v>=.5?"ON":"OFF");};
                 else if(param==BP_BODY)rowSliders[i].textFromValueFunction=[](double v){const char* names[]={"OFF","STRINGS","GLASS","REED","VELVET"};return juce::String(names[juce::jlimit(0,4,(int)v)]);};
                 else if(param==GS_ATTACK)rowSliders[i].textFromValueFunction=[](double v){return juce::String((int)(sx_attack_ms((float)v*.01f)+.5f))+" ms";};
                 else if(param==GS_RELEASE)rowSliders[i].textFromValueFunction=[](double v){return juce::String((int)(sx_release_ms((float)v*.01f)+.5f))+" ms";};
@@ -480,8 +472,6 @@ private:
             advancedSliders[i].setValue(processor.parameter(advancedParams[i]).get(),juce::dontSendNotification);
             advancedSliders[i].updateText();
         }
-        const bool hold=processor.parameter(BP_FREEZE_ON).get()!=0;
-        holdButton.setToggleState(hold,juce::dontSendNotification);holdButton.setButtonText(hold?"ON / FROZEN":"OFF / LIVE");
     }
     void bridgeMessage(const juce::String& text){deviceStatus.setText(text,juce::dontSendNotification);}
     void cancelConfirmation(){stagedWrite=juce::var{};stagedRestore=juce::var{};bankArmed=false;deviceSend.setButtonText("SEND TO DEVICE");}
@@ -641,7 +631,7 @@ private:
     std::array<juce::Slider,4> rowSliders;
     juce::Slider master,para;
     std::array<juce::Slider,advancedCount> advancedSliders;
-    juce::TextButton paraPush{"LOAD"},prev{"< PREV"},next{"NEXT >"},importButton{"IMPORT"},exportButton{"EXPORT"},syncButton{"TO DEVICE"},holdButton{"OFF / LIVE"};
+    juce::TextButton paraPush{"LOAD"},prev{"< PREV"},next{"NEXT >"},importButton{"IMPORT"},exportButton{"EXPORT"},syncButton{"TO DEVICE"};
     juce::TextEditor presetName;juce::ComboBox savedPresets;juce::Array<juce::File> savedFiles;juce::TextButton saveLocal{"SAVE AS"},loadLocal{"LOAD"},newLocal{"NEW PRESET"};
     juce::Label status;std::unique_ptr<juce::FileChooser> chooser;
     DreamSyncClient bridge;juce::String bridgeOp,deviceSession;juce::var deviceBank,stagedWrite,stagedRestore;

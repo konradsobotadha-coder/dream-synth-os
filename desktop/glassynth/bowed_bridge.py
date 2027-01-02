@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""DreamSynth-6: 33 controls mapped to native LLFX micro records.
+"""DreamSynth-8: 31 controls mapped to native LLFX micro records.
 Templates must come from matching native modules. No device or firmware writes."""
 import argparse, json, pathlib
 MODULES=[('pad',0x42575044,17),('chorus',0x42574348,5),('reverb',0x42575256,4),('delay',0x4257444c,4)]
 HARMONIC=('harmonic',0x42574853,17)
 SYNTHS=[MODULES[0],HARMONIC,('velvet-reed',0x44530001,17),('broken-glass',0x44530002,17),('deep-resonance',0x44530003,17),('vintage-poly',0x44530004,17)]
-FREEZE=('freeze',0x4257465a,2)
-MAXIMA=[100]*9+[1,100,100,100]*2+[1]+[1,100,100,100]+[100,100,100,1,100]+[100,4,63,1,1,100]
+MAXIMA=[100]*9+[1,100,100,100]*2+[1]+[1,100,100,100]+[100,100,100,1,100]+[100,4,63,1]
 DEFAULTS=[0,28,52,43,50,70,50,1,50]
-NEW_DEFAULTS=[0,0,0,0,0,100]
+NEW_DEFAULTS=[0,0,0,0]
 def values(obj):
     v=obj.get('values')
     if not isinstance(v,list):raise ValueError('Missing values')
@@ -16,8 +15,9 @@ def values(obj):
     if fmt=='DreamBowed-3' and len(v)==17:v=v+[0]+DEFAULTS+NEW_DEFAULTS
     elif fmt=='DreamSynth-4' and len(v)==18:v=v+DEFAULTS+NEW_DEFAULTS
     elif fmt=='DreamSynth-5' and len(v)==27:v=v+NEW_DEFAULTS
-    elif fmt not in ('DreamSynth-6','DreamSynth-7'):raise ValueError('Unknown VST preset format')
-    if obj.get('module')!='42575044' or len(v)!=33 or any(type(x) is not int or not 0<=x<=(5 if i==17 and fmt=="DreamSynth-7" else m) for i,(x,m) in enumerate(zip(v,MAXIMA))):
+    elif fmt in ('DreamSynth-6','DreamSynth-7') and len(v)==33:v=v[:31]
+    elif fmt!='DreamSynth-8':raise ValueError('Unknown VST preset format')
+    if obj.get('module')!='42575044' or len(v)!=31 or any(type(x) is not int or not 0<=x<=(5 if i==17 and fmt in ("DreamSynth-7","DreamSynth-8") else m) for i,(x,m) in enumerate(zip(v,MAXIMA))):
         raise ValueError('Invalid Dream Synth VST preset')
     return v
 def modules(mode):
@@ -27,7 +27,6 @@ def indices(key):
     if key=='chorus':return [*range(9,13),30]
     if key=='reverb':return list(range(13,17))
     if key=='delay':return list(range(18,22))
-    if key=='freeze':return [31,32]
     raise ValueError('Unknown module')
 def pack(v):
     if len(v)==17:
@@ -48,8 +47,6 @@ def to_native(obj,templates,name):
     v=values(obj)
     if not 1<=len(name)<=15 or not all(32<=ord(c)<=126 for c in name):raise ValueError('Use 1–15 ASCII characters')
     result={};mods=modules(v[17])
-    if 'freeze' in templates:mods.append(FREEZE)
-    elif v[31:]!=NEW_DEFAULTS[-2:]:raise ValueError('Freeze requires matching native module')
     for key,module,count in mods:
         idx=indices(key);r=record(templates[key],module,count,[MAXIMA[i] for i in idx])
         payload=pack([v[i] for i in idx])
@@ -61,7 +58,6 @@ def from_native(records):
     if len(modes)!=1:raise ValueError('Exactly one synth module required')
     mode=modes[0];v=[0]*27+NEW_DEFAULTS;v[17]=mode
     mods=modules(mode)
-    if 'freeze' in records:mods.append(FREEZE)
     for key,module,count in mods:
         idx=indices(key);obj=records[key]
         raw=obj.get('record')
@@ -69,7 +65,7 @@ def from_native(records):
             count=raw[12];idx=idx[:count]
         r=record(obj,module,count,[MAXIMA[i] for i in idx])
         for i,x in zip(idx,unpack(r[32:],count)):v[i]=x
-    return {'format':'DreamSynth-7' if mode>1 else 'DreamSynth-6','module':'42575044','values':v}
+    return {'format':'DreamSynth-8','module':'42575044','values':v}
 def load(path):return json.loads(pathlib.Path(path).read_text(encoding='utf-8'))
 def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='mode',required=True)

@@ -4,7 +4,7 @@
 // openpocket.c and ui.h (see NOTICE.md). All UI operations run in foreground.
 enum { KEY_FX = 1, KEY_HOME = 2, FOOT_UP = 4, FOOT_DOWN = 8, KEY_PUSH = 16,
        FEET = FOOT_UP | FOOT_DOWN, ROM_KEYS = KEY_HOME | KEY_FX };
-enum { PLAY, SETTINGS, EDIT_VALUE, TUNER, FX_VIEW, FX_EDIT, CPU_VIEW, LLP_VIEW, CHAIN_VIEW, SETTINGS_HUB, DIRECT_VIEW, SETTINGS_GROUP, SETTING_PICK, LIVE_BANK, CONFIRM_VIEW, ABOUT_VIEW, BT_VIEW, SEQUENCE_VIEW, MASTER_EQ_VIEW, MIDI_VIEW };
+enum { PLAY, SETTINGS, EDIT_VALUE, TUNER, FX_VIEW, FX_EDIT, CPU_VIEW, LLP_VIEW, CHAIN_VIEW, SETTINGS_HUB, DIRECT_VIEW, SETTINGS_GROUP, SETTING_PICK, LIVE_BANK, CONFIRM_VIEW, ABOUT_VIEW, BT_VIEW, SEQUENCE_VIEW, MASTER_EQ_VIEW, MIDI_VIEW, DREAM_MENU };
 enum { GATE_SERVICE, TUNER_SERVICE, USB_SERVICE,
 #if COMPUTE_M5
        CPU_SERVICE,
@@ -64,6 +64,10 @@ static void auto_tap_service(void);
 static void tap_reset(void);
 static int tap_press(uint32_t ms);
 static unsigned back_paint_pending, back_paint_page, back_paint_ticks;
+static unsigned dream_menu_cursor;
+enum { DREAM_MENU_COUNT=11 };
+static void dream_menu_open(void);
+static void dream_menu_apply(void);
 static unsigned analog_key, live_mode, logo_enabled=1, default_live, live_fsw, recall_last, pref_edit, pref_error;
 enum { ASK_LOAD, ASK_CREATE, ASK_SAVE_AS, ASK_CHAIN_REMOVE, ASK_DIRECT_REMOVE, ASK_REPLACE, ASK_NEW, ASK_SERIAL, ASK_BANK, ASK_PRESET_DELETE };
 enum { PRESET_AUTO_DISCARD, PRESET_FOOT_CONFIRM, PRESET_MANUAL_CONFIRM };
@@ -164,7 +168,7 @@ static void setup_pick_apply(void);
 static void master_eq_turn(int step);
 static void master_eq_push(void);
 static void master_eq_open(void);
-static const char *const button_names[]={"SYNTH","ENVELOPE","CHORUS","DELAY","REVERB","FREEZE"};
+static const char *const button_names[]={"SYNTH","ENVELOPE","CHORUS","DELAY","REVERB","SYSTEM"};
 static void button_assign_turn(int step);
 static void button_assign_push(void);
 static void shortcut_gesture(unsigned key,int down,int released,uint32_t duration);
@@ -355,7 +359,7 @@ static unsigned dream_model(unsigned id)
 }
 static unsigned dream_slot_kind(unsigned id)
 {
-    return dream_model(id)?1:id==0x4257465au?2:id==0x42574348u?3:id==0x4257444cu?4:id==0x42575256u?5:0;
+    return dream_model(id)?1:id==0x42574348u?2:id==0x4257444cu?3:id==0x42575256u?4:0;
 }
 #include "effect_menu.h"
 #endif
@@ -534,6 +538,7 @@ static __attribute__((noinline,minsize)) void panel_adjust(int step, int modifie
     if (editor_prompt_turn()) return;
 #endif
 #if COMPUTE_M7
+    if(page==DREAM_MENU){dream_menu_cursor=wrapped(dream_menu_cursor,step,DREAM_MENU_COUNT);panel_dirty=1;return;}
     if (page==SEQUENCE_VIEW) { seq_adjust(step,!!(modifiers & ENC_PARA)); return; }
     if (tap_mode) {tempo_adjust(step); return;}
 #endif
@@ -659,7 +664,8 @@ static __attribute__((noinline,minsize)) void panel_push(void)
     if (page == TUNER) panel_home();
 #if COMPUTE_M5
 #if COMPUTE_M7
-    else if (page==PLAY) { if (live_target) live_commit(); else live_bank_open(); }
+    else if (page==PLAY) { if (live_target) live_commit(); else dream_menu_open(); }
+    else if(page==DREAM_MENU)dream_menu_apply();
     else if (page==CONFIRM_VIEW) confirm_push();
     else if (page==LIVE_BANK) llp_panel_push();
 #if COMPUTE_BLE
@@ -781,55 +787,25 @@ static unsigned panel_live_navigation(void)
 
 // Navigation occurs on release. Consume both chord releases before rearming.
 // HOME + FX retains ROM recovery.
-#include "dream_freeze_gesture.h"
+#include "dream_footswitch.h"
 #include "dream_tuner_gesture.h"
-#if COMPUTE_M7
-// Only a unique active instance of the known schema is eligible.
-static FxInstance *dream_freeze_target(void)
-{
-    FxInstance *target=0;
-    for(unsigned i=0;i<FX_SLOTS;++i) {
-        FxInstance *inst=fx_live.slot[i];
-        if(!(fx_live.enabled&(1u<<i)) || !inst ||
-           fx_u32(inst->image+12)!=0x4257465Au || fx_u32(inst->image+16)!=1 ||
-           inst->image[32]!=2) continue;
-        if(target)return 0;
-        target=inst;
-    }
-    return target;
-}
-static void dream_freeze_toggle(void)
-{
-    FxInstance *target=dream_freeze_target();
-    if(!target){panel_notice("FREEZE unavailable");return;}
-    unsigned hold=!fx_get(target,0);
-    if(fx_edit_control(target,0,hold,0))panel_notice(adaptive_reason);
-    else panel_notice(hold?"FREEZE ON":"FREEZE OFF");
-}
-#endif
 static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32_t ticks)
 {
     static unsigned previous, stable;
     static uint8_t home_fired, rom_chord;
-    static DreamFreezeGesture dream_feet;
+    static DreamFootswitch dream_feet;
     static uint32_t home_since, rom_since;
 #if COMPUTE_M7
     static uint32_t home_release, key_since[6], push_since;
     static DreamTunerGesture dream_tuner, dream_presets;
     static uint16_t held, drain_keys;
     static uint8_t push_pending, push_page;
-    static struct {
-        uint32_t at, right_at;
-        uint8_t single, long_press, claimed, contact, context, epoch;
-        uint8_t tap_entry; // The current press opened TAP or AUTO TAP.
-        uint8_t hold_mode; // 0 until a fresh solo press, otherwise 1 + live_mode.
-    } foot;
     // A foot or HOME press owns the gesture from its first edge, before
     // debounce or a delayed HOME single-click can race the recall timer.
     if (keys & ~KEY_PUSH) live_target=0;
     drain_keys &= keys;
     keys &= ~drain_keys;
-    enum { FOOT_HOLD_TICKS=300000u*FM1_TICKS_PER_US, AUTO_TAP_HOLD_TICKS=1200000u*FM1_TICKS_PER_US };
+
     static const unsigned key_bits[]={KEY_FX,KEY_AMP,KEY_MOD,KEY_DLY,KEY_REV,KEY_CAB};
     static uint8_t pending_tap, second_tap;
     if (page!=SEQUENCE_VIEW && pending_tap && !(stable & KEY_HOME) && ticks-home_release>=PANEL_DOUBLE_TICKS) {
@@ -849,39 +825,39 @@ static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32
     unsigned down = keys & ~stable, up = stable & ~keys;
     stable = keys;
 #if COMPUTE_M7
-    // Release and overlays can return early. A cancelled gesture stays
-    // disarmed until the next press, even if a chord loses one contact.
-    if (keys!=FOOT_UP || tap_mode || page==SEQUENCE_VIEW || foot.hold_mode!=1+live_mode) {
-        foot.hold_mode=0;
-        foot_up_invert=0;
-    }
-    unsigned live_nav=0;
-    if ((raw|keys|up) & FOOT_UP) {
-        live_nav=panel_live_navigation();
-        unsigned context=(page+1) | (live_mode<<5) | (live_nav<<6);
-        // Bind the target at the same raw edge that starts the hold clock.
-        // A recall during debounce must not arm a different scene or effect.
-        if (!foot.context) {
-            foot.right_at=ticks;
-            foot.context=context;
-            foot.epoch=fx_foot_epoch;
-        }
-        int cancelled=tap_mode || foot.epoch!=fx_foot_epoch || foot.context!=context;
-        if (foot.contact && (cancelled || (up & FOOT_UP))) {
-            fx_foot(LLFX_FOOT_UP,FX_FOOT_RELEASE);
-            foot.contact=0;
-        }
-        if (cancelled && !tap_mode) {
-            foot.context=0xff; // Latch cancellation until a confirmed release.
-            down &= ~FOOT_UP;
-        }
-        if (cancelled && foot.single==FOOT_UP)
-            foot.single=foot.long_press=foot.hold_mode=foot_up_invert=0;
-    }
-    // A single low sample during debounce does not start a new gesture.
-    if (!((raw|changes|keys) & FOOT_UP)) foot.context=0;
+    // Exclusive physical footswitch ownership. No legacy FX contact, BPM,
+    // menu navigation, or freeze gesture receives these contacts.
+    int foot_allowed=1;
 #if COMPUTE_BLE
-    if (editor_prompt_buttons(keys,up)) {
+    foot_allowed=!editor_prompt_buttons(keys&~FEET,up&~FEET);
+#endif
+    unsigned foot_event=dream_footswitch(&dream_feet,
+        ((keys&FOOT_DOWN)?1u:0u)|((keys&FOOT_UP)?2u:0u),
+        ((raw&FOOT_DOWN)?1u:0u)|((raw&FOOT_UP)?2u:0u),
+        ticks,350000u*FM1_TICKS_PER_US,
+        foot_allowed && !((keys|raw)&~FEET)
+    );
+    if(foot_event!=DF_NONE){
+        pending_tap=second_tap=push_pending=mod_replace_preview=0;
+        if(foot_event>=DF_PREV){
+            if(tap_mode)tempo_mode_toggle();
+            if(foot_event==DF_TUNER){
+                if(page==TUNER)panel_home();else panel_open_tuner();
+            }else{
+                unsigned contact=foot_event==DF_PREV?FOOT_DOWN:FOOT_UP;
+                if(page==CONFIRM_VIEW) {
+                    if(confirm_foot==contact) preset_confirm_foot(contact);
+                } else {
+                    if(page!=PLAY)panel_home();
+                    preset_step(foot_event==DF_PREV?-1:1);
+                }
+            }
+        }
+        drain_keys|=(keys|raw)&~FEET;
+        return 0;
+    }
+#if COMPUTE_BLE
+    if (!foot_allowed) {
         pending_tap=second_tap=push_pending=foot_up_invert=0;
         return PANEL_EDITOR_PROMPT;
     }
@@ -891,8 +867,7 @@ static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32
     if (!((keys|raw) & KEY_MOD)) mod_used=0;
     if (page==SEQUENCE_VIEW) {
         pending_tap=second_tap=held=mod_replace_preview=0;
-        foot.single=foot.long_press=rom_chord=0;
-        dream_feet.state=DREAM_FEET_DRAIN;
+        rom_chord=0;
         dream_tuner.state=(keys&(KEY_FX|KEY_AMP))?DREAM_TUNER_DRAIN:DREAM_TUNER_IDLE;
         dream_presets.state=(keys&(KEY_MOD|KEY_DLY))?DREAM_TUNER_DRAIN:DREAM_TUNER_IDLE;
         if (down & ~KEY_PUSH) {
@@ -914,20 +889,17 @@ static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32
         }
         return 0;
     }
-    int chord=(keys & ROM_KEYS)==ROM_KEYS || rom_chord || (!tap_mode && (keys & FEET)==FEET) ||
+    int chord=(keys & ROM_KEYS)==ROM_KEYS || rom_chord ||
         (keys&(KEY_FX|KEY_AMP))==(KEY_FX|KEY_AMP) || dream_tuner.state ||
         (keys&(KEY_MOD|KEY_DLY))==(KEY_MOD|KEY_DLY) || dream_presets.state;
     if (chord) {
         push_pending=0;
         mod_replace_preview=0;
         if (keys & KEY_MOD) mod_used=1;
-        // A chord takes ownership until both contacts are released.
-        foot.single=foot.long_press=foot.tap_entry=0;
         if (tap_mode) tempo_mode_toggle();
     }
 #endif
     if ((keys & ROM_KEYS) == ROM_KEYS) {
-        dream_feet.state=(keys&FEET)?DREAM_FEET_DRAIN:DREAM_FEET_IDLE;
 #if COMPUTE_M7
         pending_tap=second_tap=0;
         dream_tuner.state=(keys&(KEY_FX|KEY_AMP))?DREAM_TUNER_DRAIN:DREAM_TUNER_IDLE;
@@ -945,7 +917,6 @@ static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32
     if(tuner_event!=DREAM_TUNER_NONE){
         pending_tap=second_tap=push_pending=mod_replace_preview=0;
         held|=KEY_FX|KEY_AMP;
-        dream_feet.state=(keys&FEET)?DREAM_FEET_DRAIN:DREAM_FEET_IDLE;
         if(tuner_event==DREAM_TUNER_TOGGLE){
             if(page==TUNER)panel_home();else panel_open_tuner();
         }
@@ -956,87 +927,21 @@ static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32
     if(preset_event!=DREAM_TUNER_NONE){
         pending_tap=second_tap=push_pending=mod_replace_preview=0;
         held|=KEY_MOD|KEY_DLY;
-        dream_feet.state=(keys&FEET)?DREAM_FEET_DRAIN:DREAM_FEET_IDLE;
         if(preset_event==DREAM_TUNER_TOGGLE){panel_home();llp_panel_open();}
         return 0;
     }
-    if (!tap_mode && foot.single==FOOT_DOWN && (raw & FEET)!=FEET && ticks-foot.at>=FOOT_HOLD_TICKS) {
-        tempo_mode_toggle();
-        foot.tap_entry=1;
-        pending_tap=second_tap=push_pending=held=mod_replace_preview=0;
-    }
-    if (tap_mode) {
-        dream_feet.state=(keys&FEET)?DREAM_FEET_DRAIN:DREAM_FEET_IDLE;
-        if (down & FOOT_DOWN) {
-            foot.single=FOOT_DOWN;
-            foot.at=ticks;
-            foot.tap_entry=0;
+    // BPM is only available from the PARA menu. Short PARA taps set
+    // tempo; hold PARA or press HOME to leave the BPM screen.
+    if(tap_mode){
+        if(down&KEY_PUSH){push_since=ticks;push_pending=1;}
+        if(down&KEY_HOME){tempo_mode_toggle();push_pending=0;}
+        else if((up&KEY_PUSH)&&push_pending){
+            if(ticks-push_since>=PANEL_HOLD_TICKS)tempo_mode_toggle();
+            else tempo_tap(usb_ms);
+            push_pending=0;
         }
-        if (foot.single==FOOT_DOWN && (keys & FOOT_DOWN) &&
-            ticks-foot.at>=AUTO_TAP_HOLD_TICKS && !(auto_tap.mode & AUTO_LISTEN)) {
-            auto_tap_begin();
-            foot.tap_entry=1;
-        }
-        if (auto_tap.mode & AUTO_LISTEN) auto_tap_service();
-        unsigned panel_exit=down & (KEY_HOME|KEY_PUSH|KEY_FX|KEY_AMP|KEY_MOD|KEY_DLY|KEY_REV|KEY_CAB);
-        unsigned foot_exit=((down & FOOT_DOWN) && (keys & FOOT_UP)) ||
-            ((up & FOOT_DOWN) && foot.single==FOOT_DOWN && !foot.tap_entry);
-        if (panel_exit || foot_exit) {
-            foot.single=foot.long_press=foot.tap_entry=0;
-            tempo_mode_toggle();
-            // The overlay owns these contacts through release.
-            drain_keys=keys|raw;
-            previous=stable=0;
-            return 0;
-        }
-        if (up & FOOT_DOWN) foot.single=foot.long_press=foot.tap_entry=0;
-        if (!(auto_tap.mode & AUTO_LISTEN) && (down & FOOT_UP)) tempo_tap(usb_ms);
         return 0;
     }
-#endif
-    unsigned dream_event=dream_freeze_gesture(&dream_feet,keys&FEET,FEET,ticks,
-        350000u*FM1_TICKS_PER_US,page==PLAY && (keys&~FEET)==0);
-#if COMPUTE_M7
-    if(dream_event==DREAM_FEET_TOGGLE)dream_freeze_toggle();
-#else
-    (void)dream_event;
-#endif
-    if(dream_event!=DREAM_FEET_NONE) {
-        up &= ~FEET;
-        down &= ~FEET;
-        if(keys&FEET)return 0;
-    }
-#if COMPUTE_M7
-    unsigned released=up & FEET;
-    up &= ~FEET;
-    if (foot.single) {
-        // The first raw release can qualify a hold while the debouncer still
-        // owns the contact. Later polls cannot lengthen an observed short tap.
-        if (!foot.long_press && ticks-foot.at>=FOOT_HOLD_TICKS &&
-            (foot.single!=FOOT_UP || !live_nav ||
-             ((keys & (raw|changes) & FOOT_UP) && !(raw & FOOT_DOWN)))) {
-            foot.long_press=1;
-            if (foot.single==FOOT_UP && live_nav) {
-                fx_foot(LLFX_FOOT_UP,FX_FOOT_PRESS);
-                foot.contact=1;
-            }
-        }
-        if (released & foot.single) {
-            if (!foot.long_press && (!foot.claimed || page==CONFIRM_VIEW)) up |= foot.single;
-            foot.single=foot.long_press=0;
-        }
-    }
-    if (!dream_feet.state && (down & FEET)) {
-        foot.single=down & FEET;
-        foot.at=foot.single==FOOT_UP && live_nav ? foot.right_at : ticks;
-        if (keys==FOOT_UP) foot.hold_mode=1+live_mode;
-        foot.claimed=0;
-        if (foot.single==FOOT_UP && !live_nav && page!=TUNER) {
-            foot.claimed=fx_foot(LLFX_FOOT_UP,FX_FOOT_PRESS);
-            foot.contact=1;
-        }
-    }
-    if (foot.hold_mode && foot.single==FOOT_UP && foot.long_press && raw==FOOT_UP) foot_up_invert=1;
     if (down & KEY_HOME) { second_tap=pending_tap; pending_tap=0; }
 #endif
     if (down & KEY_HOME) { home_since = ticks; home_fired = 0; }
@@ -1102,7 +1007,10 @@ static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32
                     else
 #endif
                     if (name_is_open()) name_done();
-                    else if (page==FX_EDIT || page==FX_VIEW) direct_manage();
+                    else if(page==PLAY)dream_menu_open();
+                    else if(page==DREAM_MENU)panel_home();
+                    else if(page==FX_EDIT || page==FX_VIEW) direct_manage();
+                    else chain_panel_back();
 
                 }
             }
@@ -1133,11 +1041,7 @@ static __attribute__((noinline,minsize)) int panel_buttons(unsigned keys, uint32
         if (page == TUNER) panel_home();
 #if COMPUTE_M5
 #if COMPUTE_M7
-        else if (page==CONFIRM_VIEW) preset_confirm_foot(up & FEET);
-        else {
-            int step=up & FOOT_UP ? 1 : -1;
-            preset_step(step);
-        }
+        /* Physical feet are exclusively dispatched above. */
 #else
         else if ((up & FOOT_DOWN) && fx_live.slot[fx_selected]) {
             fx_toggle(fx_selected);
@@ -1521,7 +1425,7 @@ static void panel_render(int diagnostics)
     if (page != PLAY)
 #endif
     if (changed_page)
-        panel_line(218, page == PLAY ? "PARA open  Feet freeze" : page == TUNER ? "Any switch: close" :
+        panel_line(218, page == PLAY ? "PARA open  Both: tuner" : page == TUNER ? "Both feet: close" :
 #if COMPUTE_M5
                         page == CPU_VIEW ? "Push: reset peaks" :
                         page == FX_VIEW ? "PARA: select / edit" : page == FX_EDIT ? "PARA: adjust / set" :
