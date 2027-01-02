@@ -30,7 +30,17 @@ This is a **controlled beta**, not a production or live-performance qualificatio
 Validated plugin source: [68424d2](https://github.com/konradsobotadha-coder/dream-synth-os/commit/68424d2acee6216916831a36e670f5890c443825); firmware was validated at 6c26c12, with identical production code. See [BETA-TESTING.md](BETA-TESTING.md), [PROJECT-SPEC.md](PROJECT-SPEC.md) and [Polish quick-start guide](USER-GUIDE-PL.md).
 
 ## Downloads — 0.9.2 Beta
-Validated archives are being transferred to [GitHub Releases](https://github.com/konradsobotadha-coder/dream-synth-os/releases). Previous releases remain available in the archive. Back up stock BlackBox firmware before installing.
+**Controlled beta — not production or stage-qualified.** Back up stock firmware before installing.
+
+| Platform | Download | Instructions |
+| --- | --- | --- |
+| M-VAVE BlackBox Legacy / Modern | [**Download firmware + USB installer**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.2-beta/Dream-Synth-OS-0.9.2-beta-BlackBox-Installer.zip) | [Firmware guide](blackbox/README.md) |
+| Windows x64 | [**Download VST3**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.2-beta/Dream-Synth-0.9.2-beta-Windows-x64.vst3.zip) | [VST3 guide](desktop/glassynth/README-VST3.md) |
+| macOS Apple Silicon | [**Download AU**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.2-beta/Dream-Synth-0.9.2-beta-macOS-arm64-AU.zip) | [AU guide](desktop/glassynth/README-AU.md) |
+
+[SHA-256 checksums](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.2-beta/SHA256SUMS.txt) · [Current beta release](https://github.com/konradsobotadha-coder/dream-synth-os/releases/tag/v0.9.2-beta) · [Report a bug](https://github.com/konradsobotadha-coder/dream-synth-os/issues)
+
+The release archives contain only the validated CI binaries; the empty installer .nojekyll dotfile omitted by the CI artifact uploader was restored according to its original manifest and all firmware file checksums passed.
 
 ## Public source
 Both plugin formats use the **same public JUCE source directory**. JUCE generates platform-specific wrappers. See [Plugin.cpp](desktop/glassynth/Plugin.cpp), [CMakeLists.txt](desktop/glassynth/CMakeLists.txt), [desktop source overview](desktop/glassynth/README.md) and [BlackBox source](blackbox/README.md). Historical alpha builds are not recommended for download.

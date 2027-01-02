@@ -4,7 +4,7 @@ The macOS build targets arm64 and uses AUv2 (.component), an audio effect, not a
 
 ## macOS install (beta build)
 
-[**GitHub Releases — AU for Apple Silicon**](https://github.com/konradsobotadha-coder/dream-synth-os/releases)
+[**Download AU for Apple Silicon — 0.9.2 Beta**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.2-beta/Dream-Synth-0.9.2-beta-macOS-arm64-AU.zip)
 
 Use the [validated CircleCI artifact](https://app.circleci.com/pipelines/github/konradsobotadha-coder/dream-synth-os/55/workflows/325104ee-5b91-41cb-97b6-04a59a5b3443/jobs/25/artifacts) (select the desktop AU ZIP, not the BUILD-ONLY candidate), or the published package from [GitHub Releases](https://github.com/konradsobotadha-coder/dream-synth-os/releases). Unpack the AU archive and copy Dream Synth.component to ~/Library/Audio/Plug-Ins/Components. Restart the DAW and rescan Audio Units. This beta is ad-hoc signed; it is not Developer ID signed or notarized. Installation security policy may reject the beta; no Gatekeeper bypass is part of the installer.
 

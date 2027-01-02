@@ -4,6 +4,8 @@ Dream Synth OS 0.9.2-beta is an original guitar DI synthesizer running directly 
 
 [Validated firmware CI](https://github.com/konradsobotadha-coder/dream-synth-os/actions/runs/53236470061) · [Polish quick-start guide](../USER-GUIDE-PL.md) · [GitHub Releases](https://github.com/konradsobotadha-coder/dream-synth-os/releases)
 
+[**Download standalone BlackBox firmware + USB installer — 0.9.2 Beta**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.2-beta/Dream-Synth-OS-0.9.2-beta-BlackBox-Installer.zip)
+
 ## Rebuild
 1. Fetch alexknip-volgastimme/compute-blackbox at 23885f19286eef30035b66c9f0d6328b8d5dde8d.
 2. Run `bash blackbox/prepare.sh compute` from this repository.
