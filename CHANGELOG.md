@@ -6,7 +6,9 @@
 - Remove Freeze from the active firmware, catalog, desktop DSP, controls and preset schema; compatible legacy presets are normalized without discarding other parameters.
 - DreamSynth-8: 31 shared controls, four processing stages, nine modules, thirteen factory presets.
 - First-bank factory provisioning and empty-bank recovery; independent installer, Phosphor Focus and direct USB-MIDI plugin sync.
-- Both BlackBox profiles, Windows VST3 and macOS arm64 AU; physical hardware and actual latency remain unverified.
+- Both BlackBox profiles, Windows VST3 and macOS arm64 AU passed automated validation and were published.
+- Field feedback: The project owner reports that 0.9.2 Beta is now working on the BlackBox in actual use. This is positive field feedback, not a measured latency result or exhaustive qualification of both hardware revisions, all DAWs or long-duration DSP/USB stress.
+- Documentation: explicit on-device SAVE and SAVE AS / SAVE COPY instructions.
 
 ## 0.9.0-beta.1 — feature freeze / controlled beta candidate
 

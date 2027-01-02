@@ -18,7 +18,7 @@ The six original models are Bowed Strings, Harmonic Synth, Velvet Reed, Broken G
 - VST3 Windows x64; AUv2 macOS Apple Silicon only. No desktop-only synthesis feature or macOS VST3.
 
 ## Beta status
-This is a **controlled beta**, not a production or live-performance qualification. Both native profiles passed package, factory, installation and recovery checks. Windows x64 VST3 and macOS arm64 AUv2 passed native compilation, host loading and pluginval 1.0.4 strictness level 5. The AU also passed Apple auval on CircleCI. The approved macOS build is ad-hoc signed, not Apple-notarized. Real USB, hardware switching, sustained DSP load and actual latency need user/bench testing.
+This is a **controlled beta**, not a production or live-performance qualification. Both native profiles passed package, factory, installation and recovery checks. Windows x64 VST3 and macOS arm64 AUv2 passed native compilation, host loading and pluginval 1.0.4 strictness level 5. The AU also passed Apple auval on CircleCI. The approved macOS build is ad-hoc signed, not Apple-notarized. The project owner reports that 0.9.2 Beta is now working on the BlackBox in actual use. This is positive field feedback, not a measured latency result or exhaustive qualification of both hardware revisions, all DAWs or long-duration DSP/USB stress. Formal USB, sustained load and latency measurements remain open.
 
 | Target | Verified result |
 | --- | --- |

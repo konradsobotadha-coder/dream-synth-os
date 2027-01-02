@@ -1,4 +1,7 @@
 # Dream Synth OS 0.9.2-beta — tester guide
+## Aktualny status
+Autor projektu potwierdził, że 0.9.2 Beta działa poprawnie na urządzeniu w praktyce. To pozytywny wynik użytkowy; nie zastępuje udokumentowanych pomiarów latencji, długotrwałego obciążenia oraz kwalifikacji wszystkich rewizji sprzętu i DAW.
+
 ## Przed testem
 To kontrolowana wersja beta, NIE wydanie sceniczne. Testuj z możliwością recovery, kopią stock NOR na osobnym nośniku oraz z odłączonym nagłośnieniem lub małą głośnością. Instalator jest osobny tylko na potrzeby flashowania. Synchronizacja presetów odbywa się w AU/VST3 i nie wymaga żadnego launchera.
 - BlackBox Legacy i Modern: instalator dobiera profil po identyfikacji i backupie. Nie wybieraj ręcznie FWSC. Po migracji sprawdź wersję 0.9.2-beta i LLFX BOW CHORUS v5, Velvet Reed / Broken Glass / Deep Resonance / Vintage Poly v2. Aktualizacja zachowuje bibliotekę; nowa instalacja uruchamia pierwszy bank, a migracja pierwszy niepusty bank bez nadpisywania danych. Zrób dodatkową kopię.

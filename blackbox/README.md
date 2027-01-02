@@ -13,4 +13,4 @@ Dream Synth OS 0.9.2-beta is an original guitar DI synthesizer running directly 
 4. Run `python3 blackbox/refresh-release.py compute`, followed by the standalone, synchronization and installation regression tests.
 5. The CI bundles compute/web and the provided launchers into the offline installer. Plugin synchronization is built into Windows VST3 and macOS AU; no additional preset manager is required.
 
-See PROJECT-SPEC.md, BETA-TESTING.md and the launcher instructions. Physical hardware validation remains open; both native firmware profiles passed the automated release tests. Original upstream license notices continue to apply.
+See PROJECT-SPEC.md, BETA-TESTING.md and the launcher instructions. Both native firmware profiles passed the automated release tests. The project owner reports that 0.9.2 Beta is now working on the BlackBox in actual use. This is positive field feedback, not a measured latency result or exhaustive qualification of both hardware revisions, all DAWs or long-duration DSP/USB stress. Original upstream license notices continue to apply.
