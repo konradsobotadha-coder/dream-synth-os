@@ -1020,8 +1020,41 @@ static __attribute__((noinline,minsize)) unsigned llp_recall_cold(int slot,const
 // ALNK is muted and the shared worker is idle. Reused instances keep their
 // histories. Restore their control bytes too if the new route cannot start.
 // The caller owns a private mutable working copy. Never pass the bank cache.
+// Remove retired Dream modules from the working copy before recall. Preserve
+// name chars, per-scene enable masks, positional MIDI mappings and snapshots.
+// Serial chains compact; non-serial routing retains physical slot positions.
+static void dream_remove_retired(LlpPreset *p)
+{
+    for(unsigned i=0;i<FX_SLOTS;){
+        if(p->slot[i].id!=0x4257465au){++i;continue;}
+        unsigned compact=!p->parallel && !p->route_mode;
+        for(unsigned j=0;j<8;++j){
+            if(!p->midi[j].used)continue;
+            if(p->midi[j].slot==i){
+                p->midi[j]=(LlpMapping){0};p->custom&=~(1u<<j);
+                p->range[j].lo=p->range[j].hi=0;
+            }else if(compact && p->midi[j].slot>i)--p->midi[j].slot;
+        }
+        for(unsigned j=0;j<LLP_SCENES;++j){
+            unsigned bits=p->enabled[j],low=(1u<<i)-1u;
+            p->enabled[j]=compact?(bits&low)|((bits>>1)&~low):bits&~(1u<<i);
+        }
+        if(compact){
+            for(unsigned j=i;j+1<FX_SLOTS;++j){
+                unsigned char name=p->slot[j].name_char;
+                p->slot[j]=p->slot[j+1];p->slot[j].name_char=name;
+                memcpy(p->extra[j],p->extra[j+1],sizeof p->extra[j]);
+            }
+        }
+        unsigned j=compact?FX_SLOTS-1:i;
+        p->slot[j]=(LlpInstance){.name_char=p->slot[j].name_char};
+        memset(p->extra[j],0,sizeof p->extra[j]);
+        if(!compact)++i;
+    }
+}
 static __attribute__((minsize)) unsigned llp_recall(int slot,LlpPreset *p,int old_mode,int remember,int create_empty)
 {
+    dream_remove_retired(p);
     unsigned target_scene=remember ? llp_last_scene(slot) : 0;
     // Loading A changes only the working copy. Preserve the bank cursor's
     // scene, and never override a recovered working snapshot.
@@ -1444,7 +1477,19 @@ static int llp_start(int startup)
     llp_work_reset();
     if (!store_supported || llp_mount()) return 0;
 #if COMPUTE_LIB6
-    if (startup) hint_mount();
+    if (startup) {
+        hint_mount();
+        if(!keep_last_state){
+            unsigned first=0;
+            while(first<BANK_COUNT && (!library.bank[first].uid || !bank_counts[first]))++first;
+            if(first<BANK_COUNT && first!=bank_active){
+                if(bank_focus(first)){adaptive_notice("Bank open failed");return 0;}
+            }
+            if(first<BANK_COUNT){
+                for(llp_selected=0;llp_selected<LLP_SLOTS && !llp_exists(llp_selected);++llp_selected){}
+            }
+        }
+    }
 #endif
     if (keep_last_state && !llp_recover_work()) return 1;
     if (!llp_exists(llp_selected)) {

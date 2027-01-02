@@ -59,7 +59,24 @@ int main(int argc,char** argv){
         std::cout<<"Found "<<desc[0]->name<<std::endl;
         juce::String error;auto p=manager.createPluginInstance(*desc[0],48000,64,error);
         if(!p){std::cerr<<error<<std::endl;return 2;}
-        require(p->getParameters().size()>=33,"missing BOWED controls");
+        // VST3's JUCE wrapper can publish protocol-only Bypass, Program and
+        // MIDI CC parameters; AU publishes just the 32 instrument controls.
+        // Check the actual names rather than a wrapper-dependent total.
+        juce::StringArray expected{"Mix","Texture","Overtone","Tone","Sweep","Attack","Release","Level","Resonance",
+            "Chorus On","Chorus Mix","Chorus Rate","Chorus Depth","Reverb On","Reverb Mix","Reverb Decay","Reverb Damp",
+            "Synth Mode","Delay On","Delay Mix","Delay Time","Delay Feedback","Sensitivity","Velvet Attack","Harmonic Balance",
+            "Legato","Sustain","Low-End Focus","Body Resonance","Harmonic Shape","Vintage Chorus","Extended Engine"};
+        int wrapperParams=0;
+        for(auto* param:p->getParameters()){
+            const auto name=param->getName(80);
+            if(expected.contains(name)){expected.removeString(name);continue;}
+#if !defined(DREAM_TEST_AU)
+            if(name=="Bypass"||name=="Program"||name.startsWith("MIDI CC ")){++wrapperParams;continue;}
+#endif
+            throw std::runtime_error("unexpected or duplicate parameter: "+name.toStdString());
+        }
+        if(!expected.isEmpty())throw std::runtime_error("missing instrument controls: "+expected.joinIntoString(", ").toStdString());
+        std::cout<<"PASS 32 instrument controls, "<<wrapperParams<<" protocol-only parameters, no retired controls"<<std::endl;
         require(p->getLatencySamples()==0,"unexpected synthesis buffering");
         require(p->getTailLengthSeconds()>=40.,"reported delay/reverb tail is too short");
         require(p->hasEditor(),"missing editor");

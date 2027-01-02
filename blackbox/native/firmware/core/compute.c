@@ -257,8 +257,10 @@ static __attribute__((minsize)) void run(void)
     splash=logo_enabled;
     if (splash) {
         dream_boot_logo();
-        const char *version="DREAM " DREAM_VERSION;
-        lcd_text((240-lcd_text_width(version))/2,215,version,WHT,BLK,1);
+        const char *version=DREAM_VERSION;
+        lcd_text((240-lcd_text_width(version))/2,178,version,WHT,BLK,1);
+        const char *loading="LOADING FIRMWARE";
+        lcd_text((240-lcd_text_width(loading))/2,218,loading,DREAM_LCD,BLK,1);
     }
 #if COMPUTE_BLE
     bt_settings_load(); // raw flash, before the audio scheduler can submit DSP work
@@ -485,7 +487,7 @@ static __attribute__((minsize)) void run(void)
 #if COMPUTE_BLE
              || bt.prompt || page==BT_VIEW || page==SETTINGS_HUB
 #endif
-             || page==LLP_VIEW || page==TUNER || page==SEQUENCE_VIEW || (page==CPU_VIEW && cpu_diag_page)) && ui_graphic(position,clipped,configured ? faults-dma_meter.fault_base : 0,now)) {
+             || page==DREAM_MENU || page==LLP_VIEW || page==TUNER || page==SEQUENCE_VIEW || (page==CPU_VIEW && cpu_diag_page)) && ui_graphic(position,clipped,configured ? faults-dma_meter.fault_base : 0,now)) {
             if (guard.pending && now>=6000 && healthy) guard.failed=guard.pending=0;
             continue;
         }

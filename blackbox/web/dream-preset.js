@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Strict DSP-only transfer between DreamSynth-6 and the five native blocks.
+// Strict DSP-only transfer between DreamSynth-6 and the four native blocks.
 import {compileDevPreset} from './dev-preset.js';
 import {upgradeLLP} from './lib6.js';
 const range=(start,end)=>Array.from({length:end-start},(_,i)=>start+i);
-const maxima=[...Array(9).fill(100),1,100,100,100,1,100,100,100,1,1,100,100,100,100,100,100,1,100,100,4,63,1,1,100];
-const oldDefaults=[0,28,52,43,50,70,50,1,50], newDefaults=[0,0,0,0,0,100];
+const maxima=[...Array(9).fill(100),1,100,100,100,1,100,100,100,1,1,100,100,100,100,100,100,1,100,100,4,63,1];
+const oldDefaults=[0,28,52,43,50,70,50,1,50], newDefaults=[0,0,0,0];
 const pad=0x42575044,harmonic=0x42574853;
 const synths=[pad,harmonic,0x44530001,0x44530002,0x44530003,0x44530004];
 const fail=msg=>{throw Error('Dream preset: '+msg);};
@@ -12,7 +12,7 @@ const ensure=(ok,msg)=>{if(!ok)fail(msg);};
 const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 const chain=mode=>[
   [synths[mode],[...range(0,9),...range(22,30)]],
-  [0x4257465a,[31,32]],[0x42574348,[9,10,11,12,30]],
+  [0x42574348,[9,10,11,12,30]],
   [0x4257444c,range(18,22)],[0x42575256,range(13,17)]
 ];
 export function dreamValues(obj) {
@@ -21,8 +21,9 @@ export function dreamValues(obj) {
   if(obj.format==='DreamBowed-3'&&v.length===17)v.push(0,...oldDefaults,...newDefaults);
   else if(obj.format==='DreamSynth-4'&&v.length===18)v.push(...oldDefaults,...newDefaults);
   else if(obj.format==='DreamSynth-5'&&v.length===27)v.push(...newDefaults);
-  else ensure(obj.format==='DreamSynth-6'||obj.format==='DreamSynth-7','unsupported schema');
-  ensure(v.length===33&&v.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=(i===17&&obj.format==="DreamSynth-7"?5:maxima[i])),'invalid DSP controls');
+  else if((obj.format==='DreamSynth-6'||obj.format==='DreamSynth-7')&&v.length===33)v=v.slice(0,31);
+  else ensure(obj.format==='DreamSynth-8','unsupported schema');
+  ensure(v.length===31&&v.every((x,i)=>Number.isInteger(x)&&x>=0&&x<=(i===17&&(obj.format==="DreamSynth-7"||obj.format==="DreamSynth-8")?5:maxima[i])),'invalid DSP controls');
   return v;
 }
 function descriptor(images,id,indices,installed) {
@@ -46,8 +47,8 @@ export function decodeDreamPreset(file,images,installed) {
   const first=d.getUint32(32,true);
   ensure(synths.includes(first),'not a Dream synth chain');
   ensure(!p[425]&&p[424]<4,'parallel routing is not transferable');
-  for(let i=0;i<4;i++)ensure(d.getUint16(416+2*i,true)===31,'scene bypass differs from the desktop chain');
-  const v=Array(33).fill(0);v[17]=synths.indexOf(first);
+  for(let i=0;i<4;i++)ensure(d.getUint16(416+2*i,true)===15,'scene bypass differs from the desktop chain');
+  const v=Array(31).fill(0);v[17]=synths.indexOf(first);
   const blocks=chain(v[17]);
   for(let i=0;i<16;i++){
     const at=32+24*i,id=d.getUint32(at,true);
@@ -64,16 +65,16 @@ export function decodeDreamPreset(file,images,installed) {
       v[indices[j]]=n;
     }
   }
-  const obj={format:v[17]>1?'DreamSynth-7':'DreamSynth-6',module:'42575044',values:v};
+  const obj={format:'DreamSynth-8',module:'42575044',values:v};
   const reference=encodeDreamPreset(obj,'CHECK',images,installed).subarray(8,-4);
-  for(let i=0;i<5;i++){
+  for(let i=0;i<4;i++){
     const at=32+24*i;
     ensure(p.subarray(at+4,at+20).every((x,j)=>x===reference[at+4+j]),'unknown snapshot bits');
   }
   return obj;
 }
 
-// Read only the five referenced modules, with generation-checked resource reads.
+// Read only the four referenced modules, with generation-checked resource reads.
 // A reused ID/version is insufficient: compare the full installed package.
 export async function verifyDreamModules(obj,images,installed,reader) {
   const v=dreamValues(obj);

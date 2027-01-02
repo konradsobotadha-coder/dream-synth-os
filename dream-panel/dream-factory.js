@@ -8,7 +8,7 @@ const require=(ok,msg)=>{if(!ok)throw Error('Dream factory: '+msg);};
 export async function prepareDreamFactory(bytes,digest){
   require(await sha256hex(bytes)===digest,'kit SHA-256 mismatch');
   const kit=JSON.parse(new TextDecoder().decode(bytes));
-  require(kit.format===1&&((kit.modules.length===7&&kit.presets.length===12)||(kit.modules.length===11&&kit.presets.length===16)),'invalid kit');
+  require(kit.format===1&&((kit.modules.length===7&&kit.presets.length===12)||(kit.modules.length===11&&kit.presets.length===16)||(kit.modules.length===10&&kit.presets.length===13)),'invalid kit');
   const images=new Map();
   for(const row of kit.modules){
     const file=Uint8Array.from(atob(row.bytes),c=>c.charCodeAt(0)), meta=checkModule(file);
@@ -27,9 +27,9 @@ export function seedDreamFactory(raw,kit){
     entry[16]=file.length&255;entry[17]=file.length>>8;
     files.set('0/'+id,{file,entry,i:files.size});
   }
-  const logical={files,active:2,banks:[{uid:1,index:0,name:'DEFAULT',positions:Array(40).fill(null),selected:40},{uid:2,index:1,name:'DREAM SYNTH',positions:kit.positions,selected:0}],work:null};
+  const logical={files,active:1,banks:[{uid:1,index:0,name:'DEFAULT',positions:kit.positions,selected:0}],work:null};
   require(checkMigrationResources(logical,'1.6').length===0,'preset dependency missing');
-  const encoded=encodeLibrary(clean,logical,'LIB6',2,true), actual=readLibrary(encoded.target,'LIB6');
-  require(actual.files.size===kit.images.size&&actual.banks[1].positions.filter(Boolean).length===kit.positions.filter(Boolean).length,'readback mismatch');
+  const encoded=encodeLibrary(clean,logical,'LIB6',1,true), actual=readLibrary(encoded.target,'LIB6');
+  require(actual.files.size===kit.images.size&&actual.active===1&&actual.banks.length===1&&actual.banks[0].uid===1&&actual.banks[0].index===0&&actual.banks[0].selected===0&&actual.banks[0].positions.every((p,i)=>p===null?kit.positions[i]===null:kit.positions[i]!==null&&p.length===kit.positions[i].length&&p.every((v,k)=>v===kit.positions[i][k])),'readback mismatch');
   return encoded.target;
 }

@@ -1,0 +1,47 @@
+/* Shared COMPUTE palette and type for the installer and editor. */
+@font-face {
+  font-family: "VT323";
+  src: url("./fonts/VT323-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --compute-yellow: #d5e94f;
+  --compute-black: #141715;
+  --compute-font: "Terminal", "VT323", monospace;
+  --bg: var(--compute-black);
+  --ink: var(--compute-yellow);
+  --panel: #202620;
+  --dim: #a6afa0;
+  --line: #3d4937;
+  --acc: var(--compute-yellow);
+  --acc-ink: var(--compute-black);
+  --ok: #d5e94f;
+  --err: #ffa486;
+  --warn: #e4b512;
+  --bar: #363e31;
+  --code: var(--compute-black);
+}
+
+.compute-mark {
+  display: flex;
+  align-items: center;
+  min-height: 37px;
+}
+.connection-head h2 img { display: block; }
+.cp-bar h1 img { vertical-align: middle; }
+
+/* Match the other footer links while keeping native button semantics. */
+footer button#install-web-app {
+  background: none;
+  border: 0;
+  color: var(--acc);
+  font: inherit;
+  min-height: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

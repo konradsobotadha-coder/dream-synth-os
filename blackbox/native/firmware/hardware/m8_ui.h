@@ -349,9 +349,9 @@ static unsigned ds_live_fx(unsigned *synth){
     }
     return status;
 }
-static void live_header(int index,const char *name,unsigned synth){
+static void live_header(int index,const char *name,unsigned synth,unsigned part){
     char num[]="--";slot_number(num,index);
-    ds_live_title(num,name,live_target?"SELECT PRESET":synth==1?"BOWED STRINGS":synth==2?"HARMONIC SYNTH":synth==3?"DREAM SYNTH":synth==4?"VELVET REED":synth==5?"BROKEN GLASS":synth==6?"DEEP RESONANCE":synth==7?"VINTAGE POLY":"NO SYNTH",live_target!=0);
+    ds_live_title(num,name,live_target?"SELECT PRESET":synth==1?"BOWED STRINGS":synth==2?"HARMONIC SYNTH":synth==3?"DREAM SYNTH":synth==4?"VELVET REED":synth==5?"BROKEN GLASS":synth==6?"DEEP RESONANCE":synth==7?"VINTAGE POLY":"NO SYNTH",live_target!=0,part);
 }
 
 static void xl_row(const char *text,unsigned y,unsigned scale,uint16_t fg)
@@ -423,14 +423,15 @@ static void dream_live_meter(unsigned now,int fresh)
         old_in=a;old_out=b;
     }
 }
-static __attribute__((noinline,minsize)) void live_view(unsigned faults,uint32_t now)
+static __attribute__((noinline,minsize)) void live_view(unsigned faults,uint32_t now,unsigned position)
 {
     static int preset;
     static char previous[17];
-    static unsigned valid,previous_synth,fx_state,frame_part,was_pending,last_receipt;
+    static unsigned valid,previous_synth,fx_state,frame_part,was_pending,last_receipt,title_part;
     static const char *last_hint;
+    static unsigned old_volume=101;
     unsigned synth=0,fx_status=ds_live_fx(&synth);
-    if(ui_screen!=LIVE_SCREEN){valid=0;fx_state=32;frame_part=0;}
+    if(ui_screen!=LIVE_SCREEN){valid=0;fx_state=32;frame_part=0;old_volume=101;title_part=0;}
     ui_screen=LIVE_SCREEN;panel_dirty=back_paint_pending=0;
     if(frame_part<9){ds_live_frame(frame_part++);return;}
     char name[17];int index=llp_active;
@@ -438,17 +439,20 @@ static __attribute__((noinline,minsize)) void live_view(unsigned faults,uint32_t
     else preset_name(&llp_edit,name);
     if(!(valid&16)||index!=preset||previous_synth!=synth||was_pending!=(live_target!=0)||memcmp(previous,name,sizeof name)){
         previous_synth=synth;was_pending=live_target!=0;memcpy(previous,name,sizeof name);preset=index;valid|=16;
-        live_header(preset,*name?name:preset==LLP_TEMP?"Unsaved":preset>=0?"Untitled":"New preset",synth);return;
+        title_part=0;
     }
+    if(title_part<4){live_header(preset,*name?name:preset==LLP_TEMP?"Unsaved":preset>=0?"Untitled":"New preset",synth,title_part++);return;}
     if(fx_status!=fx_state){
-        for(unsigned i=0;i<5;++i)if(fx_state==32||((fx_status^fx_state)&(1u<<i)))ds_fx(i,(fx_status>>i)&1);
+        for(unsigned i=0;i<4;++i)if(fx_state==32||((fx_status^fx_state)&(1u<<i)))ds_fx(i,(fx_status>>i)&1);
         fx_state=fx_status;return;
     }
+    if(old_volume!=position){ds_volume(position);old_volume=position;}
     const char *receipt=live_target?0:playing_receipt();
     const char *notice=panel_fx_notice&&fm1_ticks()-panel_notice_at<1800000u*FM1_TICKS_PER_US?panel_fx_notice:0;
-    const char *hint=adaptive_warning?adaptive_reason:faults?dma_fault_hint():receipt?receipt:notice?notice:"PRESET  /  MOD+DLY";
+    const char *hint=adaptive_warning?adaptive_reason:faults?dma_fault_hint():receipt?receipt:notice?notice:"PARA: MENU  /  FEET: PRESET";
     if(!(valid&32)||hint!=last_hint||(hint==preset_receipt&&last_receipt!=preset_epoch)){
-        ft_box(12,213,216,hint,&FT_SM,DREAM_INK,DREAM_LCD,1);
+        lcd_rect(0,216,240,24,DREAM_INK);
+        ft_box(8,220,224,hint,&FT_SM,DREAM_LCD,DREAM_INK,1);
         if(!(valid&32))dream_live_meter(now,1);
         last_hint=hint;last_receipt=preset_epoch;valid|=32;
     }
@@ -759,7 +763,7 @@ static __attribute__((noinline,minsize)) void edit_view(void)
 static __attribute__((noinline,minsize)) void presets_view(void)
 {
     char buf[40];
-    cell(0,0,169,llp_editing && llp_field==LLP_SAVE_AS ? "SAVE AS" : page==LIVE_BANK ? "LIVE BANK" : llp_editing && llp_field==LLP_LOAD ? "LOAD PRESET" : "PRESETS",NAME,BLK,YEL,FLAT);
+    cell(0,0,169,llp_editing && llp_field==LLP_SAVE_AS ? "SAVE AS" : page==LIVE_BANK ? "LIVE BANK" : llp_editing && llp_field==LLP_LOAD ? "LOAD PRESET" : "PRESET LIBRARY",MEDIUM,BLK,YEL,FLAT);
     int save_as=llp_field==LLP_SAVE_AS && llp_editing;
     char *end=slot_number(buf,save_as ? llp_value : (unsigned)llp_active);
     if (ui_unsaved && llp_active>=0 && !save_as) { *end++='*'; *end=0; }
@@ -815,7 +819,7 @@ static __attribute__((noinline,minsize)) void presets_view(void)
             cell(r,0,48,buf,MEDIUM,llp_exists(slot)?preset_palette[llp_groups[slot/8].color[slot%8]]:UI_DIM,bg,FLAT);
             const char *name=llp_groups[slot/8].name[slot%8];
             if (!llp_exists(slot)) name="Empty"; else if (!*name) name="Untitled";
-            cell(r,1,192,name,selected?NAME:MEDIUM,selected?BLK:UI_DIM,selected?YEL:bg,FLAT);
+            cell(r,1,192,name,MEDIUM,selected?BLK:WHT,bg,FLAT);
             continue;
         } else if (selected) {
             if (name_is_open()) {
@@ -1091,9 +1095,13 @@ static __attribute__((noinline,minsize)) void tuner_view(void){
     int ref=TUNE_A4_DEFAULT+tuner.reference_offset;
     if(paint.ref!=ref){
         char label[12];memcpy(number(label,ref)," Hz",4);
-        ft_box(12,8,105,"TUNER",&FT_SM,DREAM_INK,DREAM_LCD,0);
-        ft_box(117,8,111,label,&FT_SM,DREAM_INK,DREAM_LCD,2);
-        lcd_rect(12,30,216,1,DS_EDGE);paint.ref=ref;return;
+        lcd_rect(0,0,240,26,DREAM_INK);
+        ft_box(8,5,224,"DREAM SYNTH OS",&FT_SM,DREAM_LCD,DREAM_INK,1);
+        ft_box(10,33,105,"TUNER",&FT_SM,DREAM_INK,DREAM_LCD,0);
+        ft_box(115,33,115,label,&FT_SM,DREAM_INK,DREAM_LCD,2);
+        lcd_rect(10,51,220,1,DS_EDGE);
+        lcd_rect(0,216,240,24,DREAM_INK);
+        ft_box(8,220,224,"FX+AMP: EXIT",&FT_SM,DREAM_LCD,DREAM_INK,1);paint.ref=ref;return;
     }
     if(paint.arc<6){
         ds_arc_rows(42+16*paint.arc,16);++paint.arc;return;
@@ -1189,6 +1197,59 @@ static __attribute__((noinline,minsize)) void about_view(void)
     panel_dirty=0;
 }
 
+// Full-width focus lists. The existing rotary / press / back handlers retain
+// ownership of navigation, replacement admission, and flash writes.
+enum { FOCUS_ENGINE_SCREEN=15, FOCUS_PRESETS_SCREEN=16 };
+static void focus_list(unsigned screen){
+    static unsigned row,choice,rev;
+    static const char *last_message;
+    unsigned selected=screen==FOCUS_ENGINE_SCREEN?direct_choice:llp_value;
+    unsigned revision=screen==FOCUS_ENGINE_SCREEN?library.revision:preset_epoch;
+    const char *message=screen==FOCUS_ENGINE_SCREEN?direct_message:llp_message;
+    if(ui_screen!=screen || selected!=choice || revision!=rev || last_message!=message || panel_dirty){
+        ui_screen=screen;choice=selected;rev=revision;row=0;last_message=message;panel_dirty=0;
+    }
+    if(row>7)return;
+    if(!row){
+        lcd_rect(0,24,240,30,DREAM_LCD);
+        ft_box(10,29,220,screen==FOCUS_ENGINE_SCREEN?"SYNTH ENGINE":"PRESET LIBRARY",&FT_MD,DREAM_INK,DREAM_LCD,0);
+        lcd_rect(10,52,220,1,DREAM_INK);
+    }else if(row<=6){
+        unsigned engine=screen==FOCUS_ENGINE_SCREEN;
+        unsigned y=55+(row-1)*(engine?26:31),h=engine?26:31;
+        if(!engine && row==6){++row;return;}
+        const char *name="";char number_label[4]="";
+        int on=0;
+        if(engine){
+            unsigned at=add_offsets[add_category]+row-1;
+            if(add_revision==library.revision && at<add_offsets[add_category+1]){
+                const StoreEntry *entry=&library.entries[add_modules[at]];
+                unsigned model=dream_model(entry->id);
+                static const char *const names[]={"","BOWED STRINGS","HARMONIC SYNTH","","VELVET REED","BROKEN GLASS","DEEP RESONANCE","VINTAGE POLY"};
+                name=model<8?names[model]:module_title(STORE_NAME(entry));
+                on=at==choice;
+            }
+        }else{
+            unsigned slot=wrapped(choice,(int)row-3,LLP_SLOTS);
+            slot_number(number_label,slot);
+            name=llp_exists(slot)?llp_groups[slot/LLP_PER_GROUP].name[slot%LLP_PER_GROUP]:"Empty";
+            if(!*name)name="Untitled";
+            on=row==3;
+        }
+        uint16_t bg=on?DREAM_INK:DREAM_LCD,fg=on?DREAM_LCD:DREAM_INK;
+        lcd_rect(0,y,240,h,DREAM_LCD);
+        unsigned x=engine?10:48,w=engine?220:182;
+        if(!engine)ft_box(10,y+4,38,number_label,&FT_MD,fg,bg,1);
+        const op_font *font=ft_width(&FT_MD,name)<=w-8?&FT_MD:&FT_SM;
+        ft_box(x,y+3,w,name,font,fg,bg,0);
+        if(h>font->h+3)lcd_rect(x,y+3+font->h,w,h-3-font->h,bg);
+        lcd_rect(10,y+h-1,220,1,DS_EDGE);
+    }else{
+        lcd_rect(0,211,240,29,DREAM_INK);
+        ft_box(5,218,230,message?message:screen==FOCUS_ENGINE_SCREEN?"Turn: model   Push: apply":"Turn: preset   Push: load",&FT_SM,DREAM_LCD,DREAM_INK,1);
+    }
+    ++row;
+}
 #if FM1_CPU1_RECORD
 #include "cpu1_view.h"
 #endif
@@ -1210,9 +1271,16 @@ static __attribute__((noinline,minsize)) int ui_graphic(unsigned position,unsign
     if (!prompt && tap_mode) { tap_view(); return 1; }
     if (!prompt && page==TUNER) {tuner_view(); return 1;}
     if (!prompt && page==ABOUT_VIEW) {about_view(); return 1;}
+    if(!prompt && page==DIRECT_VIEW && direct_key==0 && !picking_category &&
+       (direct_level==DIRECT_ADD || direct_level==DIRECT_REPLACE) && add_candidate(direct_choice)){
+        focus_list(FOCUS_ENGINE_SCREEN);return 1;
+    }
+    if(!prompt && (page==LLP_VIEW || page==LIVE_BANK) && llp_editing && llp_field==LLP_LOAD){
+        focus_list(FOCUS_PRESETS_SCREEN);return 1;
+    }
     int preview=mod_replace_preview && !mod_used;
-    if (!prompt && !preview && page==PLAY && live_mode && llp_has_working()) {live_view(faults,now); return 1;}
-    unsigned screen=preview ? 10 : page==PLAY ? 1 : page==CHAIN_VIEW ?
+    if (!prompt && !preview && page==PLAY && live_mode && llp_has_working()) {live_view(faults,now,position); return 1;}
+    unsigned screen=preview ? 10 : page==DREAM_MENU ? 17 : page==PLAY ? 1 : page==CHAIN_VIEW ?
         (chain_level==CH_MIX || chain_level==CH_GAIN ? 3 : 2) :
         (page==FX_VIEW || page==FX_EDIT) && fx_live.slot[fx_selected] ? 3 :
         page==LLP_VIEW || page==LIVE_BANK ? 4 : page==CONFIRM_VIEW ? 8 : page==SETTINGS || page==EDIT_VALUE || (page==SETTINGS_HUB || page==SETTINGS_GROUP || page==SETTING_PICK || page==BT_VIEW || page==MASTER_EQ_VIEW || page==MIDI_VIEW) ? 5 : page==DIRECT_VIEW ? 6 : 0;
@@ -1225,7 +1293,7 @@ static __attribute__((noinline,minsize)) int ui_graphic(unsigned position,unsign
     CpuStamp begin={0};
     if (back_paint_pending) begin=cpu_stamp();
     if (screen!=ui_screen || panel_dirty || now-updated>=100) {
-        if (!ui_screen || ui_screen==SEQ_SCREEN || ui_screen==LIVE_SCREEN || ui_screen==TAP_SCREEN || ui_screen==TUNER_SCREEN || ui_screen==ABOUT_SCREEN) memset(glass,0,sizeof glass);
+        if (!ui_screen || ui_screen==SEQ_SCREEN || ui_screen==LIVE_SCREEN || ui_screen==TAP_SCREEN || ui_screen==TUNER_SCREEN || ui_screen==ABOUT_SCREEN || ui_screen==FOCUS_ENGINE_SCREEN || ui_screen==FOCUS_PRESETS_SCREEN) memset(glass,0,sizeof glass);
         if (screen!=ui_screen) next_row=0;
         memset(target,0,sizeof target);
         if (screen==1) {
@@ -1246,6 +1314,14 @@ static __attribute__((noinline,minsize)) int ui_graphic(unsigned position,unsign
             line(5,"Turn and press PARA",SMALL,UI_DIM,BLK);
         }
 #endif
+        if(screen==17){
+            static const char *const entries[DREAM_MENU_COUNT]={"PRESET LIBRARY","MANAGE PRESETS","SYNTH PARAMETERS","SYNTH ENGINE","MODULATION","DELAY","REVERB","TUNER","TAP TEMPO","SYSTEM","BACK TO PRESET"};
+            line(0,"DREAM MENU",NAME,DREAM_LCD,DREAM_INK);
+            unsigned first=dream_menu_cursor>1?dream_menu_cursor-1:0;
+            if(first>DREAM_MENU_COUNT-4)first=DREAM_MENU_COUNT-4;
+            for(unsigned j=0;j<4;++j){int sel=first+j==dream_menu_cursor;line(j+1,entries[first+j],MEDIUM,sel?BLK:WHT,sel?YEL:BLK);}
+            line(5,"PARA: OPEN  /  LEFT: BACK",SMALL,UI_DIM,BLK);
+        }
         if (screen==2) chain_view(faults);
         if (screen==3) {
             if (page==CHAIN_VIEW) route_view();
@@ -1281,6 +1357,8 @@ static __attribute__((noinline,minsize)) int ui_graphic(unsigned position,unsign
                 UiCell *v=&target[r][c];if(!v->width)continue;
                 if(v->bg==RED){v->fg=WHT;continue;}
                 int selected=v->bg==UI_CARD || (v->bg!=BLK && v->bg!=UI_BYPASS);
+                if(screen==5 && page==SETTINGS_HUB && r>0)selected=v->bg==YEL;
+                if(r==5 && screen!=5 && v->font==SMALL)selected=1;
                 v->bg=selected?DREAM_INK:v->bg==UI_BYPASS?DS_TRACK:DREAM_LCD;
                 v->fg=selected?DREAM_LCD:DREAM_INK;
                 if(v->bar_color)v->bar_color=v->fg;

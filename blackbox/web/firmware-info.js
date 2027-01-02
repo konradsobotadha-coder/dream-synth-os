@@ -33,12 +33,12 @@ function openPocketVersion(id) {
 }
 
 export function installedLabel({id,firmwareInfo:info}) {
-  if (info) return info.version.startsWith("0.9.6-dream.") ? "Dream Synth OS "+info.version.split("dream.")[1]+(info.version.includes("-beta.")?"":"-alpha") : info.product+" "+info.version;
+  if (info) return info.version.startsWith("0.9.6-dream.") ? "Dream Synth OS "+info.version.split("dream.")[1]+(info.version.includes("-beta")?"":"-alpha") : "Previous firmware "+info.version;
   const stock=stockVersion(id), openPocket=openPocketVersion(id);
   if (stock!==null) return "Stock V"+stock;
   if (openPocket) return "OpenPocket family · "+id.text;
   if (id.model.startsWith("ota-")) return "Update loader";
-  if (/^BlackBox_97[0-7]$/.test(id.text)) return "COMPUTE · Version unknown";
+  if (/^BlackBox_97[0-7]$/.test(id.text)) return "BlackBox · Version unknown";
   return "Version unknown";
 }
 
@@ -46,7 +46,7 @@ export function firmwareDetails({id,firmwareInfo:info}) {
   const stock=stockVersion(id);
   if (!info && stock!==null)
     return ["Product: Black Box","Firmware: Stock V"+stock,"Protocol ID: "+id.text].join("\n");
-  const product=info?.product ?? (/^BlackBox_97[0-7]$/.test(id.text) ? "COMPUTE" : "Unknown");
+  const product=info?.version?.startsWith("0.9.6-dream.") ? "Dream Synth OS" : (info || /^BlackBox_97[0-7]$/.test(id.text) ? "BlackBox · Previous firmware" : "Unknown");
   return ["Product: "+product, "Version: "+(info?.version ?? "Unknown"),
     "Profile: "+(info?.profile ?? "Unknown"), "Flash layout: "+(info?.layout ?? "Unknown"),
     "LLFX ABI: "+(info?.abi ?? "Unknown"), "Build: "+(info?.build ?? "Unknown"),

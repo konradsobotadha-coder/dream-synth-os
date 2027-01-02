@@ -1,13 +1,13 @@
-# Dream Synth OS 0.9.0 Beta 1 — Windows VST3 (x64)
+# Dream Synth OS 0.9.2 Beta — Windows VST3 (x64)
 
 ## Public source and downloads
 
-[**Download VST3 for Windows x64 — Beta 1**](https://github.com/konradsobotadha-coder/dream-synth-os/releases/download/v0.9.0-beta.1/Dream-Synth-0.9.0-beta.1-Windows-x64.vst3.zip)
+[**GitHub Releases — VST3 for Windows x64**](https://github.com/konradsobotadha-coder/dream-synth-os/releases)
 
 The Windows VST3 plugin is compiled here from [Plugin.cpp](Plugin.cpp), [CMakeLists.txt](CMakeLists.txt) and the [shared DSP](../../modules/pedal-effects). JUCE generates the VST3 wrapper. The same source builds AU on macOS, with equivalent synthesis and preset capabilities.
 
-- [Validated Windows VST3 CI artifact](https://github.com/konradsobotadha-coder/dream-synth-os/actions/runs/52980020104/artifacts/18335822529) (GitHub sign-in may be required; artifacts expire).
-- [Windows validation reports](https://github.com/konradsobotadha-coder/dream-synth-os/actions/runs/52980020104/artifacts/18336745746).
+- [Validated Windows VST3 CI artifact](https://github.com/konradsobotadha-coder/dream-synth-os/actions/runs/53237480309/artifacts/18441223315) (GitHub sign-in may be required; artifacts expire).
+- [Windows validation reports](https://github.com/konradsobotadha-coder/dream-synth-os/actions/runs/53237480309/artifacts/18441173581).
 - [GitHub Releases](https://github.com/konradsobotadha-coder/dream-synth-os/releases) for published release packages.
 
 ## Install on Windows
@@ -33,7 +33,7 @@ The [CI workflow](../../.github/workflows/dream-synth-vst3.yml) additionally pac
 
 ## Operation
 
-Retro LCD, six synthesis models, 33 shared controls, thirteen Dream factory presets and the SYN / FRZ / MOD / DLY / REV chain. No amp/cab modules or extra desktop-only sounds. MASTER at 12 o'clock represents 50% volume.
+Retro LCD, six synthesis models, 31 shared controls, thirteen Dream factory presets and the SYN / MOD / DLY / REV chain. No amp/cab modules or extra desktop-only sounds. MASTER at 12 o'clock represents 50% volume.
 
 For hardware preset and bank transfer use the plugin's built-in USB-MIDI panel: select both MIDI ports, REFRESH DEVICE, READ TO PLUGIN or SEND TO DEVICE + CONFIRM SEND. See [Preset and bank sync](README-SYNC.md). A separate installer is required only to flash the independent BlackBox firmware.
 

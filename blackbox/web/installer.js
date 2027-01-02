@@ -10,6 +10,7 @@ import {readFirmwareInfo,installedLabel} from "./firmware-info.js?v=editor-081";
 import {loadBuild,defaultVersion,installerVersion,rollbackVersion} from "./catalog.js?v=dist-7da926122f3e";
 
 import {pedalSession,usePedal} from "./pedal-session.js?v=editor-081";
+import {provisionDreamFactory} from "./dream-provision.js?v=1";
 import {checkRefresh,planUpgrade,verifyRestore,makeBackup,parseBackup,prepareRestore,restore,clear,basicFiles,replaceBasic} from "./storage.js?v=dist-7da926122f3e";
 const $ = id => document.getElementById(id);
 const STEPS = ["start", "verify", "loader", "write", "reboot", "done"];
@@ -86,6 +87,7 @@ function render() {
   $("mode-label").hidden=!canReset;
   $("clean-install").disabled=writing || probing || !canReset;
   $("clean-install").checked=cleanRequested;
+  $("factory-presets").disabled=writing || probing || unconfirmed || !build?.factoryKit || !installed || installed.version!==build.version || installed.build!==build.build || installed.layout!=="LIB6";
   $("install").textContent=cleanRequested ? "Clean Install" : "Install Dream Synth OS";
   $("clean-install-note").hidden=!(cleanRequested || (loader && migration(device,build)));
   $("install").disabled = (installed?.abi==="1.6" && build?.llfxAbi!=="1.6") || legacyLink || writing || probing || unconfirmed || !build || !id || !(migration(device,build) || m6SourceOK(id, build?.product));
@@ -149,9 +151,9 @@ async function install(resume,withBackup=false) {
     /^BlackBox_97[67]$/.test(selected.id.text) && selected.firmwareInfo?.abi!=="1.6";
   const migrate=relocate || migration(selected,build);
   const reset6=!resume && reset && !migrate && build.layout==="LIB6" && selected.firmwareInfo?.layout==="LIB6";
-  const withBasic=!factory6(selected,build) && !relocate && !legacyLink && $("basic-modules").checked;
-  let flashed=false, cancelled=false, recovered=false, warning, completed;
-  const firmwareProgress=(kind,n)=>progress(reset6 && kind==="done" ? "reboot" : kind,n,withBasic);
+  const withBasic=!build.factoryKit && !factory6(selected,build) && !relocate && !legacyLink && $("basic-modules").checked;
+  let flashed=false, cancelled=false, recovered=false, warning, completed, factoryResult;
+  const firmwareProgress=(kind,n)=>progress((reset6 || build.factoryKit&&!migrate) && kind==="done" ? "reboot" : kind,n,withBasic);
   writing = true;
   render();
   $("msg").textContent = "";
@@ -171,7 +173,7 @@ async function install(resume,withBackup=false) {
       }
       if(reset6) {
         const choice=await confirmStorage("Clean Install?",
-          "Delete all banks, modules, presets and settings after restart? The installer will first create a backup.","Clean Install");
+          "Restore the factory sound library and settings? Your current banks and modules will be erased after a backup is saved.","Clean Install");
         if(!choice) throw Error("Clean Install cancelled.");
         const source=await midi.selectedLink(selected);
         try { await saveBackup(source); } finally {source.close();}
@@ -209,9 +211,21 @@ async function install(resume,withBackup=false) {
           const info=await readFirmwareInfo(link,undefined,true);
           if(info?.build!==build.build || info.layout!=="LIB6") throw Error("Unexpected build. Reset cancelled.");
           await clear(link,storageStatus);
+          if(build.factoryKit) factoryResult=await provisionDreamFactory(link,build.factoryKit,text=>{storageStatus(text);$("msg").textContent=text;});
           returned={...back,clean:true};
         } finally { link.close(); }
         if(!modules) progress("done");
+      }
+      if(!reset6 && !migrate && build.factoryKit) {
+        const back=await pinned.identify();
+        if(back?.id.text!==build.product) throw Error("Reconnect to finish factory preset verification.");
+        const link=await midi.selectedLink({...back,input:updater.access.inputs.get(back.inputId),output:updater.access.outputs.get(back.outputId)});
+        try {
+          const info=await readFirmwareInfo(link,undefined,true);
+          if(info?.build!==build.build || info.version!==build.version || info.layout!=="LIB6") throw Error("Unexpected firmware. Factory presets not written.");
+          factoryResult=await provisionDreamFactory(link,build.factoryKit,text=>{$("msg").textContent=text;storageStatus(text);},{auto:true});
+        } finally {link.close();}
+        progress("done");
       }
       if (modules) {
         progress("done",undefined,true);
@@ -250,7 +264,7 @@ async function install(resume,withBackup=false) {
       return;
     }
     if (cancelled) {
-      $("msg").textContent="Firmware installed. Basic Pack installation cancelled.";
+      $("msg").textContent="Firmware installed. Content setup cancelled.";
       return;
     }
     if (withBasic) {
@@ -258,14 +272,15 @@ async function install(resume,withBackup=false) {
       drawSteps();
     }
     completed = "Completed · Package sent · " + build.displayLabel + " · "+((performance.now()-started)/1000).toFixed(1)+" s";
+    if(factoryResult&&!factoryResult.skipped) completed+=" · Ready to play · "+factoryResult.presets+" factory presets verified";
     if (warning) completed+=" · "+warning;
   } catch (error) {
     log(error.message);
     const details=!relocate && !lib6Writers.includes(selected.id.text) && /\b(?:LIB\d|NOR|SPL|JLFS|VM|Legacy|Modern)\b/i.test(error.message) ?
       "Could not verify the device or complete the transfer. Reconnect and check the pedal status." : error.message;
     $("msg").textContent = error.name==="AbortError" ?
-      (flashed ? "Firmware installed. Basic Pack installation cancelled." : resume ? "Resume cancelled." : "Folder selection cancelled. Nothing written.") :
-      (flashed ? "Firmware installed. Basic module replacement stopped. " : "Update stopped. ") + details;
+      (flashed ? "Firmware installed. Content setup cancelled." : resume ? "Resume cancelled." : "Folder selection cancelled. Nothing written.") :
+      (flashed ? "Firmware installed. Factory content setup stopped. " : "Update stopped. ") + details;
   } finally {
     const outcome=$("msg").textContent;
     const sent=flashed && build;
@@ -299,7 +314,7 @@ async function saveBackup(link) {
   const download=$("download-backup");
   if (!download.hidden) URL.revokeObjectURL(download.href);
   download.href=URL.createObjectURL(blob);
-  download.download="COMPUTE_Backup_"+archive.created.slice(0,10)+".compute-backup";
+  download.download="Dream-Synth-OS_Backup_"+archive.created.slice(0,10)+".compute-backup";
   download.hidden=false;
   download.click();
 }
@@ -353,7 +368,7 @@ async function manage(action,file) {
             (archive.dirtyWithoutWork ? " The source firmware omitted unsaved edits. Only saved data can be recovered." : ""),"Restore",
             archive.compute+" · "+archive.created.slice(0,10)+" · "+count("fx")+" modules · "+count("ir")+" IRs · "+count("preset")+" presets"+(archive.banks ? " in the active bank · "+archive.banks.length+" banks" : ""),mounted);
         } else {
-          choice=await confirmStorage("Reset COMPUTE data?",
+          choice=await confirmStorage("Reset Dream Synth OS data?",
             "This will permanently delete all installed LLFX modules, presets, user micro presets, IRs and NAM captures, and reset pedal settings to defaults. The installed firmware is kept.","Reset");
         }
         if (!choice) { storageStatus("Cancelled."); return; }
@@ -363,7 +378,7 @@ async function manage(action,file) {
           if(selected.firmwareInfo?.abi==="1.6") await verifyRestore(link,planUpgrade(archive),storageStatus);
         }
         else await clear(link,storageStatus);
-        storageStatus(archive ? "Backup restored." : "COMPUTE data cleared. Ready for a new preset.");
+        storageStatus(archive ? "Backup restored." : "Dream Synth OS data cleared. Ready for a new preset.");
       } finally { link.close(); }
     });
   } catch (error) {
@@ -382,6 +397,19 @@ $("upgrade-file").onchange=event=>{
   if (file) return manage("verify",file);
 };
 $("clear").onclick=()=>manage("clear");
+$("factory-presets").onclick=async()=>{
+  if(writing || probing || $("factory-presets").disabled) return;
+  if(!confirm("Install the original Dream Synth OS presets into the first bank? Existing user presets and modules will not be overwritten.")) return;
+  const selected=device,expected=build; writing=true;render();
+  try {await usePedal(async()=>{
+    const link=await midi.selectedLink(selected);
+    try {const info=await readFirmwareInfo(link,undefined,true);
+      if(info?.version!==expected.version || info.build!==expected.build || info.layout!=="LIB6") throw Error("Device firmware changed. Reconnect first.");
+      await provisionDreamFactory(link,expected.factoryKit,text=>{$("msg").textContent=text;storageStatus(text);});
+      $("msg").textContent="Ready to play · Factory presets installed · First preset loaded.";
+    } finally {link.close();}
+  });}catch(error){$("msg").textContent=error.message;}finally{log($("msg").textContent);writing=false;render();}
+};
 $("restore").onclick=()=>$("backup-file").click();
 $("backup-file").onchange=event=>{
   const file=event.target.files[0];
@@ -424,7 +452,7 @@ async function recovery(action, file) {
         }
       });
       download.href = URL.createObjectURL(new Blob([result.bytes],{type:"application/octet-stream"}));
-      download.download = "COMPUTE-"+new Date().toISOString().slice(0,10)+".compute-device";
+      download.download = "Dream-Synth-OS-"+new Date().toISOString().slice(0,10)+".compute-device";
       download.hidden = false;
       download.click();
       recoveryResult.textContent = result.info+" Verified 1 MiB · NOR SHA-256 "+result.hash;
@@ -447,7 +475,7 @@ async function recovery(action, file) {
       }
       const proof = kind==="stock" ? " --stock-proof ./BlackBox.fwsc" : "";
       const args = factory ? "factory ./BlackBox.fwsc --assets ./M-EFCS.zip" :
-        action+" "+(raw ? "./COMPUTE-NOR.bin --sha256 "+hash.trim() : "./backup.compute-device");
+        action+" "+(raw ? "./Dream-Synth-OS-NOR.bin --sha256 "+hash.trim() : "./backup.compute-device");
       const note = factory ? "Full recovery needs the official AM4 bank. Firmware alone may leave sounds unavailable." :
         "The utility checks this backup against the connected pedal. Restore replaces firmware and user data.";
       recoveryResult.textContent = info+" "+note+" Use your local paths in this dry run:\n"+tool+args+proof;
@@ -469,7 +497,7 @@ for (const action of ["restore","legacy","factory"]) {
     input.value = "";
     input.onchange = ()=>input.files[0] && recovery(action,input.files[0]);
     recoveryResult.textContent = action==="factory" ? "Select the official FWSC. The local tool reads M-EFCS from a folder or ZIP." :
-      action==="legacy" ? "Select your verified pre-expansion COMPUTE backup. This reverts the device to that snapshot." :
+      action==="legacy" ? "Select your verified pre-expansion firmware backup. This reverts the device to that snapshot." :
       "Select a full device backup. For stock firmware use --stock-proof with the original FWSC.";
     input.click();
   };
@@ -498,7 +526,7 @@ $("clean-install").onchange=()=>{
 bindTelemetryPreference($("installation-statistics"));
 window.addEventListener("beforeunload", e => { if (writing) { e.preventDefault(); e.returnValue = ""; } });
 drawSteps();
-$("pkgver").textContent=legacyLink ? "Resume interrupted update" : (targetVersion.startsWith("0.9.6-dream.")?"Dream Synth OS "+targetVersion.split("dream.")[1]+(targetVersion.includes("-beta.")?"":"-alpha"):"COMPUTE "+targetVersion);
+$("pkgver").textContent=legacyLink ? "Resume interrupted update" : (targetVersion.startsWith("0.9.6-dream.")?"Dream Synth OS "+targetVersion.split("dream.")[1]+(targetVersion.includes("-beta")?"":"-alpha"):"Firmware "+targetVersion);
 export const ready=Promise.resolve();
 
 {

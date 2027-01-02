@@ -5,14 +5,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0d0d0b">
-<link rel="icon" href="./icons/compute.ico?v=classic-c">
-<link rel="icon" type="image/svg+xml" sizes="any" href="./icons/compute.svg?v=classic-c">
-<link rel="apple-touch-icon" sizes="180x180" href="./icons/compute-180.png?v=classic-c">
-<link rel="manifest" href="./installer.webmanifest?v=classic-c">
+<link rel="icon" href="./icons/dream.ico?v=focus2">
+<link rel="icon" type="image/svg+xml" sizes="any" href="./icons/dream.svg?v=focus2">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/dream-180.png?v=focus2">
+<link rel="manifest" href="./installer.webmanifest?v=focus2">
 <title>Dream Synth OS — BlackBox installer</title>
 <meta name="description" content="Dream Synth OS is independent low-latency modular firmware for M-VAVE Black Box, with the 48 kHz LL Modular Engine, installable LLFX effects, performance presets and a browser editor.">
-<link rel="stylesheet" href="compute.css?v=pono">
-<link rel="stylesheet" href="installer.css?v=matrix-6">
+<link rel="stylesheet" href="dream-shared.css?v=focus2">
+<link rel="stylesheet" href="installer.css?v=focus2-layout">
 <script defer src="install-web-app.js?v=1"></script>
 <script type="importmap">
 {
@@ -59,16 +59,17 @@
 </head>
 <body class="installer-page"><main class="wrap">
   <header data-install>
-    <div><h1 class="compute-mark"><img src="./icons/dream-wordmark.svg" width="230" height="42" alt="Dream Synth OS"></h1><p class="tag">Firmware for M-VAVE Black Box</p></div>
-    <nav aria-label="COMPUTE tools"><a href="editor.html">Editor</a><a href="editor.html#library">Library</a><a href="editor.html#copilot">Copilot</a></nav>
+    <div class="dream-brand"><img class="brand-icon" src="./icons/dream-192.png" width="54" height="54" alt=""><div><h1>Dream Synth OS</h1><p class="tag">SATURDAY AUDIO SOLUTIONS</p></div></div>
+    <nav aria-label="Dream Synth OS tools"><a href="editor.html">Editor</a><a href="editor.html#library">Library</a><a href="editor.html#copilot">Copilot</a></nav>
   </header>
   <section class="card" id="nomidi" hidden>
     <p class="msg err">Open this page in Chrome or Edge on a computer to connect to your pedal.</p>
   </section>
   <section class="card connection" aria-label="Pedal connection">
+    <h2 class="section-title">Connect BlackBox</h2>
     <div class="connection-head">
       <div>
-        <h2><img src="./icons/dream-wordmark.svg" width="150" height="28" alt="Dream Synth OS"></h2>
+        <span class="connection-label">USB MIDI</span>
         <span class="pill" id="state" role="status">Waiting for USB</span>
       </div>
       <button class="go" id="connect">Connect</button>
@@ -88,20 +89,20 @@
   </section>
 
   <section data-install class="card" id="installCard">
-    <h2>Firmware</h2>
+    <h2 class="section-title">Firmware update</h2>
     <div class="release-row">
-      <div class="release-current">
-        <strong id="pkgver" role="status">Dream Synth OS 0.7.0-alpha</strong>
+      <div class="release-current"><div class="release-label">Available firmware · BlackBox Legacy / Modern</div>
+        <strong id="pkgver" role="status">Dream Synth OS 0.9.2-beta</strong>
         <small id="recommended" class="note" hidden>Recommended</small>
       </div>
     </div>
-    <label class="chk" hidden><input type="checkbox" id="basic-modules" disabled><span>Install Basic Pack</span></label><p class="note">Stock installation includes 11 Dream DSP modules and 16 factory presets. Experimental firmware: physical hardware validation pending. Keep the verified stock backup.</p>
-    <p class="note" id="keep-data" hidden>Leave Basic Pack and Clean install off to keep your data. Save any edited preset first. If prompted, choose a private backup folder and keep it for Resume or Restore Backup.</p>
+    <label class="chk" hidden><input type="checkbox" id="basic-modules" disabled><span>Install Basic Pack</span></label><p class="release-detail">9 Dream DSP modules <span aria-hidden="true">·</span> 13 factory presets</p><p class="note">Controlled beta. Keep your verified backup; physical hardware validation pending.</p>
+    <p class="note" id="keep-data" hidden>Normal installation keeps your saved presets; an empty first bank receives the factory sounds. Save any edited preset first. Keep your backup for recovery.</p>
     <p class="note" id="compat-note" hidden>Back up first. The old MIDIMASCHINE cannot run on this version. Updating SYNC effects may invalidate old Micro Presets.</p>
     <p class="note" id="migration-note" hidden>Choose a private folder for your backup. Keep it for Resume.</p>
     <details id="mode-label" class="inline-details">
       <summary>Installation options</summary>
-      <label class="chk"><input type="checkbox" id="clean-install" disabled>Clean install · Reset user data</label>
+      <label class="chk"><input type="checkbox" id="clean-install" disabled>Clean install · Restore factory presets (erases user data)</label>
     </details>
     <p class="note" id="clean-install-note" hidden>Keep this tab open without reloading until the installation finishes. If the update is interrupted, reconnect and choose Resume in this tab.</p>
     <div class="row install-actions">
@@ -113,10 +114,12 @@
       <div class="bar" id="install-progress-bar" role="progressbar" aria-label="Installation progress" aria-valuenow="0"><i id="bar"></i></div>
       <div class="steps" id="steps"></div>
     </div>
+    <button class="alt" id="factory-presets" disabled>Restore factory presets</button>
+    <p class="note">If the first bank is empty, restore the original sounds here without updating the firmware.</p>
     <p class="msg" id="msg" role="status"></p>
   </section>
   <section class="card" id="stock-card" aria-labelledby="migration-tool-title" hidden>
-    <h2 id="migration-tool-title">Restore Stock</h2>
+    <h2 id="migration-tool-title">Backup &amp; recovery</h2>
     <label id="stock-version-field" hidden>Stock version
       <select id="stock-version"><option value="20">V20</option><option value="23">V23</option></select>
     </label>
@@ -166,15 +169,15 @@
   </section>
   <section data-install class="advanced-panel" aria-label="Advanced settings">
     <details id="advanced-options">
-      <summary>Advanced</summary>
+      <summary>Device settings &amp; diagnostics</summary>
       <section class="advanced-section" aria-labelledby="storage-title">
-      <h3 id="storage-title">COMPUTE user data</h3>
+      <h3 id="storage-title">Dream Synth OS user data</h3>
       <p class="note">Back up or restore modules, presets and settings without replacing the firmware.</p>
     <div class="row">
       <button class="alt" id="backup" disabled>Back up modules &amp; user space</button>
       <button class="alt" id="restore" disabled>Restore user data</button>
       <button class="alt" id="verify-upgrade" hidden>Verify upgrade</button>
-      <button class="alt danger" id="clear" disabled>Reset COMPUTE data</button>
+      <button class="alt danger" id="clear" disabled>Reset Dream Synth OS data</button>
     </div>
     <input id="backup-file" type="file" accept=".compute-backup" hidden>
     <input id="upgrade-file" type="file" accept=".compute-device" hidden>
@@ -220,9 +223,9 @@
         <button class="alt danger" value="apply" id="confirm-apply"></button></div>
     </form>
   </dialog>
-  <section class="card" aria-label="Demo editor"><p>Explore COMPUTE without connecting a pedal.</p><a class="alt" href="demo.html">TRY DEMO EDITOR</a></section>
+  <section class="demo-link" aria-label="Demo editor"><a class="alt" href="demo.html">Open the offline editor demo</a></section>
   <footer><nav aria-label="Information"><a href="?recovery=advanced">Emergency recovery</a><a id="stock-help" href="https://github.com/alexknip-volgastimme/compute-blackbox/blob/main/docs/RESTORE-STOCK.md" target="_blank" rel="noopener noreferrer">Restore guide</a>
-    <a data-install href="https://github.com/alexknip-volgastimme/compute-blackbox">GitHub / SDK</a>
+    <a data-install href="https://github.com/konradsobotadha-coder/dream-synth-os">Dream Synth OS source</a>
     <a href="NOTICE.txt">Licenses</a>
     <button type="button" id="install-web-app" hidden>Install web app</button></nav></footer>
-</main><script type="module" src="installer.js?v=installer-624f7e2319ae"></script></body></html>
+</main><script type="module" src="installer.js?v=dream-factory-r3"></script></body></html>

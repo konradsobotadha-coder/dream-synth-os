@@ -8,7 +8,7 @@ import {controlCache} from "./control-cache.js?v=editor-081";
 import {midiDefaults} from "./midi-defaults.js";
 import {delayReadouts} from "./delay-readouts.js?v=m9-voice-02";
 import {editorDefinition,midiState,syncChoice,quickEdit,editorValues,instanceLimits,microList,microRequest,edit,liveState as readLive,editorColors,editorNames,editorSlot,editorEdit,editorNamModels,executionCapabilities,installedEffects,removeEffect,activateEffect,upload,uploadImpulse,removeImpulse,splitStats,le32,readPreset,writePreset,validatePreset,resourceReader,writeWorkingPreset,storageRequest,presetNumber,subscribeEditorEvents,editorEventStats} from "./llfx.js?v=dma-082";
-import {moduleCatalog,orderedModules,checkModule,downloadModule,categoryName,categoryColor,moduleOrigin,memoryDetails} from "./module-library.js?v=ui-081";
+import {moduleCatalog,orderedModules,checkModule,downloadModule,categoryName,categoryColor,moduleOrigin,memoryDetails,isDreamModule} from "./module-library.js?v=ui-081";
 import {usePedal} from "./pedal-session.js?v=editor-081";
 import {selectTone} from "./tone3000.js?v=demo-tone-1";
 import {startMemory} from "./memory.js?v=lib6-1";
@@ -401,7 +401,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
   };
   const sendImpulse=(link,bytes,destinationSlot)=>sendLibraryFile(link,opts=>uploadImpulse(link,bytes,{...opts,destinationSlot}));
   const dreamUSB=()=>selectedDevice?.transport==="USB" && !selectedDevice.demo &&
-    ["0.9.6-dream.0.6.0","0.9.6-dream.0.6.1","0.9.6-dream.0.6.2","0.9.6-dream.0.7.0","0.9.6-dream.0.7.1","0.9.6-dream.0.9.0-beta.1"].includes(selectedDevice.firmwareInfo?.version) && selectedDevice.firmwareInfo?.abi==="1.6";
+    ["0.9.6-dream.0.6.0","0.9.6-dream.0.6.1","0.9.6-dream.0.6.2","0.9.6-dream.0.7.0","0.9.6-dream.0.7.1","0.9.6-dream.0.9.0-beta.1","0.9.6-dream.0.9.0-beta.2","0.9.6-dream.0.9.2-beta"].includes(selectedDevice.firmwareInfo?.version) && selectedDevice.firmwareInfo?.abi==="1.6";
   async function dreamContext(link,strict=false) {
     if(!dreamUSB()) throw Error("Dream JSON requires Dream Synth OS over USB.");
     const {loadBuild,defaultVersion}=await import("./catalog.js");
@@ -469,7 +469,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
       element.hidden=!search.includes(query) ||
         (filter==="installed" && !saved) || (filter==="available" && !!saved) ||
         (filter==="updates" && !upgrade) ||
-        (filter==="compute" && row.origin!=="COMPUTE");
+        (filter==="dream" && !isDreamModule(row));
     }
     for (const section of $("library-online").children)
       section.hidden=![...section.querySelectorAll(".package-row")].some(element=>!element.hidden);
@@ -517,7 +517,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
     $("live-chain").replaceChildren(); $("live-scenes").replaceChildren();
     $("live-presets").replaceChildren(); $("live-name").value="";
     $("ir-installed").replaceChildren(); $("library-space").textContent="";
-    $("live-status").textContent="Connect a COMPUTE pedal.";
+    $("live-status").textContent="Connect a BlackBox pedal.";
   }
   let eventsDevice=null,pollTimer;
   function update(device,blocked,initializing=false) {
@@ -2056,7 +2056,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
     let filename=savedName.replace(/[<>:"/\\|?*]/g,"_").trim().replace(/[. ]+$/,"");
     // Windows reserves device names even when they have a file extension.
     if (/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *(\.|$)/i.test(filename)) filename="_"+filename;
-    if (!filename) filename="COMPUTE-"+presetNumber(slot);
+    if (!filename) filename="Dream-Synth-OS-"+presetNumber(slot);
     transact(async link=>saveFile(await readPreset(link,slot+1,gen),filename+".llp"));
   };
   if($("live-export-dream")) $("live-export-dream").onclick=()=>{
@@ -2165,7 +2165,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
     return !ids.some((id,i)=>id===row.id && limits[i] && copies>=limits[i]);
   }
   function installedRows(includeDamaged) {
-    return orderedModules(installed,online).filter(e=>includeDamaged || (availableForAdd(e) && !e.damaged && !e.incompatible)).map(e=>[
+    return orderedModules(installed.filter(isDreamModule),online).filter(e=>includeDamaged || (availableForAdd(e) && !e.damaged && !e.incompatible)).map(e=>[
       (e.damaged?"Damaged · ":e.incompatible?"Incompatible · ":"")+e.name+" · "+moduleDetails(e),e.id,e.category]);
   }
   function sourceOptions(keep) {
@@ -2180,9 +2180,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
     }
     const rows=source==="installed" ? installedRows(false) :
       online.filter(e=>availableForAdd(e) && !installed.some(item=>item.id===e.id)).map(e=>[e.name,e.file,e.category]);
-    if (source==="installed" && !replacing && addState &&
-        !addState.parallel && addState.ids.filter(Boolean).length<=14)
-      rows.push(["SPLIT","split","Parallel"]);
+
     const query=$("add-search").value.trim().toLowerCase();
     const visible=rows.filter(([name,,category])=>(name+" "+category).toLowerCase().includes(query));
     const module=$("add-module");
@@ -2210,7 +2208,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
   function addControls() {
     const ready=!!state && !!selectedDevice && !locked && !working && !addingNam;
     $("add-apply").disabled=!ready || (addSource()==="local" ? !$("add-file").files[0] : !$("add-module").value);
-    $("add-nam").hidden=replacing;
+    $("add-nam").hidden=true;
     $("add-nam").disabled=!ready;
     $("add-position").disabled=addingNam;
     $("add-cancel").disabled=addingNam && working;
@@ -2271,7 +2269,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
     replacing=replace;
     $("add-heading").textContent=replace ? "Replace FX" : "Add FX";
     for (const opt of $("add-source").options)
-      opt.disabled=opt.value!=="installed" && (replace || !canWriteLibrary(selectedDevice));
+      opt.disabled=opt.value==="local" || (opt.value!=="installed" && (replace || !canWriteLibrary(selectedDevice)));
     const free=replace ? [["Slot "+(first+1),first]] : s.ids.flatMap((id,i)=>!id ? [["Slot "+(i+1),i]] : []);
     if (!free.length || (!replace && !room(s))) {status("Chain full.");return;}
     if (!replace)
@@ -2311,7 +2309,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
   };
   $("add-nam").onclick=async()=>{
     const dialog=$("add-dialog"), s=addState, device=selectedDevice;
-    if (!dialog.open || !state || !device || locked || working || replacing || addingNam) return;
+    if ($("add-nam").hidden || !dialog.open || !state || !device || locked || working || replacing || addingNam) return;
     const slot=Number($("add-position").value);
     const report=(message,error=false)=>{
       if (dialog.open && addState===s) $("add-status").textContent=message;
@@ -2391,6 +2389,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
       if (source!=="installed") {
         const bytes=source==="local" ? await localModule(files) : await downloadModule(remote);
         const {id}=source==="local" ? checkModule(bytes) : remote;
+        if (!isDreamModule({id})) throw Error("Only Dream Synth OS modules can be installed");
         if ((await readState(link)).rev!==rev) throw new Error("Chain or library changed. Select the slot again.");
         if (!availableForAdd({id})) throw Error("Module instance limit reached.");
         const existing=installed.find(e=>e.id===id);
@@ -2403,6 +2402,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
         effect=(await installedEffects(link)).find(e=>e.id===id);
       }
       if (!effect) throw new Error("Module missing from the pedal library");
+      if (!isDreamModule(effect)) throw new Error("Only Dream Synth OS modules can be added");
       if (effect.damaged || effect.incompatible) throw new Error(effect.damaged ? "Damaged installed module" : "Incompatible installed module");
       await editorEdit(link,rev,op,[...le32(effect.id),...le32(effect.generation),slot]);
       focusSlot=slot>=auto ? await inserted(link,s) : addedSlot(s,slot); junction=null; samples.clear();
@@ -2481,7 +2481,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
     const saved=new Map(installed.map(row=>[row.id,row]));
     const rows=byDate
       ? online.slice().sort((a,b)=>(Date.parse(b.addedAt)||0)-(Date.parse(a.addedAt)||0))
-      : orderedModules([...online,...installed.filter(e=>!published.has(e.id))],online);
+      : orderedModules([...online,...installed.filter(e=>isDreamModule(e) && !published.has(e.id))],online);
     for (const row of rows) {
       const heading=byDate ? row.addedAt?.slice(0,10) || "Undated" : row.category;
       if (!sections.has(heading))
@@ -2499,7 +2499,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
       const legacy=!catalogUrl && !supports15();
       const list=await moduleCatalog(catalogUrl,legacy);
       if (legacy!==(!catalogUrl && !supports15())) throw Error("Pedal changed. Reload the library.");
-      online=orderedModules(list.filter(row=>row.origin!=="LEGACY"),list);
+      online=orderedModules(list.filter(isDreamModule),list);
       if ($("add-dialog").open) sourceOptions($("add-module").value);
       return online;
     } finally {
@@ -2521,6 +2521,7 @@ export function startEditor(session,onStage=()=>{},watchEvents=()=>{},catalogUrl
     });
   };
   $("library-local").onclick=()=>{
+    if ($("library-local").closest(".resource-tools")?.hidden) return;
     const files=Array.from($("library-file").files);
     if((supports16() || files.length>1) && files.some(f=>/\.llfx$/i.test(f.name)))
       return memory.run("import",files,status);

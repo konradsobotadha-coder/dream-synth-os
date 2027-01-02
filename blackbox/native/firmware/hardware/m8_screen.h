@@ -77,12 +77,14 @@ static void status_bar(int battery,int mode,unsigned clip,unsigned volume,uint32
         last_volume=volume_key;
     }
     int home=(page==PLAY || page==CHAIN_VIEW) && mode>=0;
-    const char *title=home ? "" : page==FX_EDIT?"EDIT FX":page==FX_VIEW?"FX":
+    const int focus_home=home && page==PLAY && live_mode && llp_has_working();
+    const char *title=focus_home ? "DREAM SYNTH OS" : home ? "" : page==FX_EDIT?"EDIT FX":page==FX_VIEW?"FX":
         page==LIVE_BANK || page==LLP_VIEW?"PRESETS":page==DIRECT_VIEW?"LLFX":
         page==CPU_VIEW?"CPU":page==CONFIRM_VIEW?"REVIEW":"SETTINGS";
     if (mode<0) title="STOPPED";
     if (title!=last_title) {
-        if (!home) ft_box(4,4,74,title,&FT_SM,YEL,BLK,0);
+        if(focus_home)ft_box(4,4,123,title,&FT_SM,DREAM_LCD,BLK,0);
+        else if (!home) ft_box(4,4,74,title,&FT_SM,YEL,BLK,0);
         last_middle=0;
         last_mode=-2;
         last_title=title;
@@ -92,16 +94,17 @@ static void status_bar(int battery,int mode,unsigned clip,unsigned volume,uint32
     if(key!=last_middle){
         unsigned x=home?4:78,w=home?74:49;char middle[8]="CLIP";
         if(!clip)slot_number(middle,llp_active);
-        ft_box(x,4,w,middle,&FT_SM,clip?RED:DREAM_LCD,BLK,!home);last_middle=key;
+        if(focus_home)ft_box(4,4,123,clip?"CLIP":title,&FT_SM,clip?RED:DREAM_LCD,BLK,0);
+        else ft_box(x,4,w,middle,&FT_SM,clip?RED:DREAM_LCD,BLK,!home);last_middle=key;
     }
     int ext=home && external_midi_ready();
     int mode_key=mode+(ext ? 256 : 0);
     if (mode_key!=last_mode) {
         char label[9]="DMA--";
         if (mode>=0) number(label+3,modes[mode].frames);
-        ft_box(home ? 78 : 128,4,55,label,&FT_SM,UI_DIM,BLK,1);
+        ft_box(focus_home?128:home?78:128,4,55,focus_home&&ext?"MIDI":label,&FT_SM,UI_DIM,BLK,1);
         if (!home) lcd_rect(127,4,1,FT_SM.h,BLK);
-        if (home) ft_box(133,4,50,ext ? "MIDI" : "",&FT_SM,YEL,BLK,1);
+        if (home && !focus_home) ft_box(133,4,50,ext ? "MIDI" : "",&FT_SM,YEL,BLK,1);
         last_mode=mode_key;
     }
     if (dirty!=last_dirty) {

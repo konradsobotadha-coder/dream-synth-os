@@ -2,8 +2,8 @@
 #define BFX_MAX_RATE 192000
 #include "../../modules/pedal-effects/bowed-core.h"
 #include "../../modules/pedal-effects/bowed-harmonic-core.h"
-#include "../../modules/pedal-effects/bowed-freeze.h"
 #include "../../modules/pedal-effects/bowed-params.h"
+#include "../../modules/pedal-effects/bowed-fx.h"
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -14,7 +14,7 @@ static double body_energy(unsigned model,float hz){
     for(unsigned n=0;n<24000;n++){float x=.1f*sinf(n*(6.2831853f*hz/48000));float y=sx_body_step(&e,x);if(n>=12000)sum+=y*y;}
     return sum;
 }
-static BowFreeze fr;
+
 static BowChorus ch[2];
 int main(void){
     // Isolate resonators from preset level/envelope differences.
@@ -42,25 +42,6 @@ int main(void){
         }
         printf("mode %u low H2/H1: %.1f -> %.1f dB\n",mode,ratio[0],ratio[1]);CHECK(ratio[1]<ratio[0]-3);
     }
-    // Hold captures actual processed history, sustains on silence, then fades.
-    const float rates[]={44100,48000,96000,192000};
-    for(unsigned k=0;k<4;k++){
-        memset(&fr,0,sizeof fr);float rate=rates[k];uint8_t p[]={0,100};double held=0;float maxJump=0,last=0;
-        for(unsigned n=0;n<(unsigned)(rate*5);n++){
-            float x=n<rate?.10f*sinf(n*(6.2831853f*110.f/rate)):0.f,l=x,r=x;
-            p[0]=n>=rate && n<rate*4;
-            bow_freeze(&fr,&l,&r,p,rate);
-            CHECK(isfinite(l)&&isfinite(r));
-            if(n<rate)CHECK(l==x&&r==x);
-            if(n>=rate*2&&n<rate*4){held+=l*l;maxJump=fmaxf(maxJump,fabsf(l-last));}
-            if(n>=rate*4.5f)CHECK(fabsf(l)<.0001f);
-            last=l;
-        }
-        CHECK(held/rate>.004&&maxJump<.025f);
-        printf("freeze %.0f Hz sustained energy %.5f, max sample step %.5f\n",rate,held/rate,maxJump);
-    }
-    memset(&fr,0,sizeof fr);uint8_t hold[]={1,100};
-    for(unsigned i=0;i<48000;i++){float l=0,r=0;bow_freeze(&fr,&l,&r,hold,48000);CHECK(l==0&&r==0&&!fr.held);}
     // Vintage mode must make a different stereo signal from legacy mode.
     double diff=0;
     for(unsigned n=0;n<48000;n++){
@@ -70,5 +51,5 @@ int main(void){
         if(n>10000)diff+=fabs(l-x)+fabs(r-y);
     }
     CHECK(diff>10);
-    puts("PASS distinct body models, Bass VI focus, freeze bypass/silence/hold/release, vintage chorus");
+    puts("PASS distinct body models, Bass VI focus, vintage chorus");
 }

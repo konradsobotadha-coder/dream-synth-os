@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DreamSynthOS VERSION 0.9.0 LANGUAGES C CXX)
+project(DreamSynthOS VERSION 0.9.2 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(CTest)
@@ -47,7 +47,6 @@ juce_add_binary_data(DreamUsbModules NAMESPACE DreamUsbModules HEADER_NAME Dream
   ../../blackbox/web/modules/dream/broken-glass.llfx
   ../../blackbox/web/modules/dream/deep-resonance.llfx
   ../../blackbox/web/modules/dream/vintage-poly.llfx
-  ../../blackbox/web/modules/dream/bowed-freeze.llfx
   ../../blackbox/web/modules/dream/bowed-chorus.llfx
   ../../blackbox/web/modules/dream/bowed-delay.llfx
   ../../blackbox/web/modules/dream/bowed-reverb.llfx)

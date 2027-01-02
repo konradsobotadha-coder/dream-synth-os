@@ -1,84 +1,93 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Positive retro LCD; native 240 x 240 RGB565. No frame buffer or audio changes.
+// Dream Synth OS Phosphor Focus. Bounded RGB565 regions; no audio-path work.
 #pragma once
-enum { DS_PANEL=0xc687, DS_EDGE=0x52e4, DS_DIM=0x5283, DS_TRACK=0x9d66 };
+enum { DS_PANEL=0xc687, DS_EDGE=0x52e4, DS_DIM=0x5283, DS_TRACK=DREAM_TRACK };
 static void ds_fx(unsigned i,int on){
-    static const char *const labels[]={"SYN","FRZ","MOD","DLY","REV"};
-    unsigned w=i<3?70:106,x=i<3?12+73*i:12+110*(i-3),y=i<3?96:133;
-    uint16_t bg=on?DREAM_INK:DS_TRACK,fg=on?DREAM_LCD:DREAM_INK;
-    lcd_rect(x,y,w,34,bg);
-    ft_box(x,y+2,w,labels[i],&FT_SM,fg,bg,1);
-    ft_box(x,y+17,w,on?"ON":"OFF",&FT_SM,fg,bg,1);
+    static const char *const labels[]={"SYN","MOD","DLY","REV"};
+    if(i>=4)return;
+    unsigned x=10+55*i;
+    uint16_t bg=on?DREAM_INK:DREAM_LCD,fg=on?DREAM_LCD:DREAM_INK;
+    lcd_rect(x,147,52,33,DREAM_INK);
+    lcd_rect(x+1,148,50,31,bg);
+    ft_box(x+1,148,50,labels[i],&FT_SM,fg,bg,1);
+    ft_box(x+1,163,50,on?"ON":"OFF",&FT_SM,fg,bg,1);
 }
-static void ds_live_frame(unsigned part){lcd_rect(0,24+24*part,240,24,DREAM_LCD);}
-static void ds_live_title(const char *num,const char *name,const char *mode,int pending){
-    uint16_t ink=pending?DS_DIM:DREAM_INK;
-    ft_box(12,34,78,num,&FT_XL,ink,DREAM_LCD,0);
-    ft_box(94,32,134,mode,&FT_SM,ink,DREAM_LCD,0);
-    char first[17],second[17];unsigned cut=0,len=0,space=0,width=0;
-    while(len<16&&name[len])++len;
-    while(cut<len && width+FT_SM.adv[ft_glyph(&FT_SM,name[cut])]<=134){if(name[cut]==' ')space=cut;width+=FT_SM.adv[ft_glyph(&FT_SM,name[cut++])];}
-    if(cut<len&&space&&ft_width(&FT_SM,name+space+1)<=134)cut=space;
-    for(unsigned i=0;i<cut;++i)first[i]=name[i];first[cut]=0;
-    unsigned pos=cut;while(pos<len&&name[pos]==' ')++pos;
-    unsigned n=0;while(pos<len)second[n++]=name[pos++];second[n]=0;
-    ft_box(94,48,134,first,&FT_SM,DREAM_LCD,DREAM_INK,0);
-    ft_box(94,64,134,second,&FT_SM,DREAM_LCD,DREAM_INK,0);
+static void ds_live_frame(unsigned part){
+    lcd_rect(0,24+24*part,240,24,DREAM_LCD);
+}
+// Paint one opaque stripe per foreground pass (<= 7,040 pixels per stripe).
+static void ds_live_title(const char *num,const char *name,const char *mode,int pending,unsigned part){
+    if(part==0){
+        char slot[5]={'P',num[0],num[1],0,0};
+        lcd_rect(10,32,4,15,DREAM_INK);
+        ft_box(20,30,154,pending?"SELECT PRESET":"PRESET",&FT_SM,DREAM_INK,DREAM_LCD,0);
+        ft_box(174,30,56,slot,&FT_SM,DREAM_INK,DREAM_LCD,2);
+        lcd_rect(10,51,220,1,DREAM_INK);
+        return;
+    }
+    if(part==3){ft_box(10,129,220,mode,&FT_SM,DREAM_INK,DREAM_LCD,2);return;}
+    char first[17],second[17];unsigned len=0,cut=0,space=0,width=0,best=~0u;
+    while(len<16 && name[len])++len;
+    while(cut<len && width+FT_NM.adv[ft_glyph(&FT_NM,name[cut])]<=204){
+        if(name[cut]==' '){
+            unsigned rest=ft_width(&FT_NM,name+cut+1),balance=width>rest?width-rest:rest-width;
+            if(rest<=204&&balance<best){best=balance;space=cut;}
+        }
+        width+=FT_NM.adv[ft_glyph(&FT_NM,name[cut++])];
+    }
+    if(space)cut=space;
+    for(unsigned i=0;i<cut;++i)first[i]=name[i];
+    first[cut]=0;
+    unsigned pos=cut,n=0;while(pos<len&&name[pos]==' ')++pos;
+    while(pos<len)second[n++]=name[pos++];second[n]=0;
+    const char *text=part==1?first:second;
+    const op_font *face=ft_width(&FT_NM,text)<=204?&FT_NM:ft_width(&FT_MD,text)<=204?&FT_MD:&FT_SM;
+    unsigned y=part==1?58:91;
+    lcd_rect(10,y,8,33,DREAM_INK);lcd_rect(222,y,8,33,DREAM_INK);
+    ft_box(18,y,204,text,face,DREAM_LCD,DREAM_INK,0);
+    if(face->h<33)lcd_rect(18,y+face->h,204,33-face->h,DREAM_INK);
 }
 static void ds_meter(unsigned channel,unsigned old,unsigned level,int fresh){
-    unsigned y=channel?193:176;
-    if(fresh)ft_box(12,y-2,31,channel?"OUT":"IN",&FT_SM,DREAM_INK,DREAM_LCD,0);
-    for(unsigned i=0;i<16;++i)if(fresh||(i<old)!=(i<level))lcd_rect(45+11*i,y,9,10,i<level?DREAM_INK:DS_TRACK);
+    unsigned y=channel?201:185;
+    if(fresh)ft_box(10,y-2,33,channel?"OUT":"IN",&FT_SM,DREAM_INK,DREAM_LCD,0);
+    for(unsigned i=0;i<16;++i)if(fresh||(i<old)!=(i<level))
+        lcd_rect(44+8*i,y,6,9,i<level?DREAM_INK:DS_TRACK);
 }
-// Radius-95 arc, +/-80 degrees, center (120,145). All dynamic marker
-// updates restore a tiny clipped area of the same static arc; no framebuffer.
-static const uint8_t ds_arc_xy[101][2]={
-{26,129},{27,126},{28,123},{28,121},{29,118},{30,116},{31,113},{31,111},{32,108},{33,106},
-{35,103},{36,101},{37,99},{38,96},{40,94},{41,92},{43,90},{44,88},{46,85},{48,83},
-{49,81},{51,79},{53,78},{55,76},{57,74},{59,72},{61,71},{63,69},{65,67},{67,66},
-{70,64},{72,63},{74,62},{77,61},{79,59},{81,58},{84,57},{86,56},{89,55},{91,54},
-{94,54},{96,53},{99,52},{102,52},{104,51},{107,51},{109,51},{112,50},{115,50},{117,50},
-{120,50},{123,50},{125,50},{128,50},{131,51},{133,51},{136,51},{138,52},{141,52},{144,53},
-{146,54},{149,54},{151,55},{154,56},{156,57},{159,58},{161,59},{163,61},{166,62},{168,63},
-{170,64},{173,66},{175,67},{177,69},{179,71},{181,72},{183,74},{185,76},{187,78},{189,79},
-{191,81},{192,83},{194,85},{196,88},{197,90},{199,92},{200,94},{202,96},{203,99},{204,101},
-{205,103},{207,106},{208,108},{209,111},{209,113},{210,116},{211,118},{212,121},{212,123},{213,126},
-{214,129},};
-static uint16_t ds_arc_pixel(unsigned x,unsigned y){
-    int dx=(int)x-120,dy=(int)y-145,d=dx*dx+dy*dy;
-    if(y>137)return DREAM_LCD;
-    if(d>=91*91&&d<=98*98){
-        for(unsigned t=0;t<=100;t+=10){
-            int tx=(int)x-ds_arc_xy[t][0],ty=(int)y-ds_arc_xy[t][1];
-            if(tx*tx+ty*ty<=9)return t==50?DREAM_INK:DS_DIM;
-        }
-        return DS_TRACK;
-    }
-    return DREAM_LCD;
+static void ds_volume(unsigned volume){
+    char s[5];unsigned n=0;if(volume>100)volume=100;
+    if(volume==100)s[n++]='1';
+    if(volume>=10)s[n++]='0'+(volume/10)%10;
+    s[n++]='0'+volume%10;s[n++]='%';s[n]=0;
+    ft_box(174,180,56,s,&FT_MD,DREAM_INK,DREAM_LCD,2);
+    ft_box(172,201,58,"MASTER",&FT_SM,DREAM_INK,DREAM_LCD,2);
 }
+// The linear scale is static, and only its marker is restored on pitch changes.
 static void ds_arc_rows(unsigned first,unsigned count){
-    lcd_win(12,first,216,count);
-    for(unsigned y=first;y<first+count;++y)for(unsigned x=12;x<228;++x)lcd_px(ds_arc_pixel(x,y));
-    lcd_end();
+    // Retain the old sliced call schedule, but paint only the card and scale.
+    if(first==42){
+        lcd_rect(10,56,220,92,DREAM_INK);
+        lcd_rect(10,154,220,20,DREAM_LCD);
+    }else if(first==58){
+        for(unsigned i=0;i<=20;++i){
+            unsigned h=i==10?20:i%5==0?13:7;
+            lcd_rect(20+10*i,183-h/2,2,h,i==10?DREAM_INK:DS_EDGE);
+        }
+        ft_box(10,194,52,"-50",&FT_SM,DREAM_INK,DREAM_LCD,0);
+        ft_box(94,194,52,"0",&FT_SM,DREAM_INK,DREAM_LCD,1);
+        ft_box(178,194,52,"+50",&FT_SM,DREAM_INK,DREAM_LCD,2);
+    }
+    (void)count;
 }
 static void ds_arc_marker(int marker,int visible,uint16_t ink){
     if(marker<0||marker>100)return;
-    unsigned x=ds_arc_xy[marker][0],y=ds_arc_xy[marker][1];
-    lcd_win(x-5,y-5,11,11);
-    for(unsigned j=y-5;j<=y+5;++j)for(unsigned i=x-5;i<=x+5;++i){
-        int dx=(int)i-(int)x,dy=(int)j-(int)y;
-        lcd_px(visible&&dx*dx+dy*dy<=25?ink:ds_arc_pixel(i,j));
-    }
-    lcd_end();
+    unsigned x=20+2*(unsigned)marker;
+    for(unsigned r=0;r<7;++r)lcd_rect(x-5+r/2,157+r,11-r,1,visible?ink:DREAM_LCD);
 }
-static void ds_tuner_note(const char *label){
-    // Center box is inside the arc and does not intersect the moving marker.
-    ft_box(76,87,88,label,&FT_XL,DREAM_INK,DREAM_LCD,1);
+static void ds_tuner_note(const char *name){
+    ft_box(18,58,204,name,&FT_XL,DREAM_LCD,DREAM_INK,1);
 }
-static void ds_tuner_cents(const char *label,const char *status,int good,int warn){
-    ft_box(12,144,216,label,&FT_MD,DREAM_INK,DREAM_LCD,1);
-    ft_box(12,168,104,"-50",&FT_SM,DREAM_INK,DREAM_LCD,0);
-    ft_box(116,168,112,"+50",&FT_SM,DREAM_INK,DREAM_LCD,2);
-    ft_box(12,190,216,status,&FT_MD,good?DREAM_LCD:DREAM_INK,good?DREAM_INK:DS_PANEL,1);
-    lcd_rect(12,213,216,1,DS_EDGE);
+static void ds_tuner_cents(const char *text,const char *status,int good,int warn){
+    (void)good;(void)warn;
+    ft_box(18,108,204,text,&FT_MD,DREAM_LCD,DREAM_INK,1);
+    ft_box(18,132,204,status,&FT_SM,DREAM_LCD,DREAM_INK,1);
 }

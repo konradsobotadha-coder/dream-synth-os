@@ -454,7 +454,7 @@ static __attribute__((noinline,minsize)) int start_banks(unsigned mode,unsigned 
     // One callback can account for three faults. Exclude mixed failures
     // (missing pair, expired callback, invalid slice or bank) from retry.
     if (!ok && (policy==OPEN_RESUME || (policy==OPEN_TRIAL &&
-        s->transfers!=transfers && s->overruns!=overruns &&
+        s->transfers!=transfers && s->overruns+s->service_overruns+s->reclaimed!=timing &&
         s->faults-before==s->overruns+s->service_overruns+s->reclaimed-timing))) {
 #if COMPUTE_M7
         int pressure=audio_stop_reason==tx_reclaimed;

@@ -1,3 +1,11 @@
+# Dream Synth 0.9.2 Beta — shared synthesis
+
+The active product has six synth models, 31 shared controls, four stages (SYN/MOD/DLY/REV), nine native modules and thirteen presets. Freeze was retired; legacy DreamSynth formats are normalized on import. The shared preset format is DreamSynth-8. Direct USB synchronization is integrated into the plugins. See PROJECT-SPEC.md at the repository root.
+
+---
+
+Historical development notes below describe retired features and are not current product instructions.
+
 # Dream Synth alpha 0.4.2
 Two original audio-driven synth modes: BOWED STRINGS and HARMONIC SYNTH. No
 pitch tracker or lookahead. Five factory presets including BOWED SWELL PAD,
